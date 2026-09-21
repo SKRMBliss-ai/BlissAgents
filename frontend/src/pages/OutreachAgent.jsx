@@ -308,6 +308,9 @@ function OutreachAgent() {
   const [counsellingDirError, setCounsellingDirError] = useState('');
   const [counsellingDirResultCount, setCounsellingDirResultCount] = useState(null);
 
+  const [triggeringSend, setTriggeringSend] = useState(false);
+  const [triggerSendResult, setTriggerSendResult] = useState(null);
+
   // Layout View Tabs & Pagination State
   const [activeTab, setActiveTab] = useState('all'); // 'all' | 'priority' | 'pending' | 'contacted'
   const [searchQuery, setSearchQuery] = useState('');
@@ -834,21 +837,26 @@ function OutreachAgent() {
 
   const tabCounts = useMemo(() => {
     let priority = 0;
-    let pending = 0;
+    let awaiting = 0; // Needs Review only — drafts waiting for your approval click
+    let inQueue  = 0; // Already approved, waiting to be auto-sent
+    let pending  = 0; // awaiting + inQueue (used for the tab badge only)
     let contacted = 0;
 
     approvalQueue.forEach(({ p, kind }) => {
       const pInfo = priorityInfo(p);
       if (pInfo && pInfo.label !== null) priority++;
       const stage = computeSendStage(p, kind);
-      if (stage === 'Needs Review' || stage === 'Follow-up Ready' || stage === 'Promo Ready' || stage === 'In Queue') pending++;
+      if (stage === 'Needs Review' || stage === 'Follow-up Ready' || stage === 'Promo Ready') { awaiting++; pending++; }
+      if (stage === 'In Queue' || stage === 'Follow-up In Queue' || stage === 'Promo In Queue') { inQueue++; pending++; }
       if (contactedVia(p) !== null || (p.status && p.status !== 'New')) contacted++;
     });
 
     return {
       all: approvalQueue.length,
       priority,
-      pending,
+      awaiting,  // banner uses this — only truly unapproved items
+      inQueue,   // already approved, auto-queued for sending
+      pending,   // tab badge total
       contacted,
     };
   }, [approvalQueue]);
@@ -989,19 +997,20 @@ function OutreachAgent() {
         <StatCard icon={<CheckCircle2 className="w-5 h-5 text-indigo-400" />} value={stats.queuedForSend} label="Queued to Send" />
       </div>
 
-      {/* 1-Click Batch Approval Banner for Admins */}
-      {tabCounts.pending > 0 && (
-        <div className="bg-gradient-to-r from-emerald-950/90 via-teal-900/50 to-gray-900 rounded-2xl p-4.5 border border-emerald-500/50 flex items-center justify-between flex-wrap gap-3 shadow-xl">
+      {/* 1-Click Batch Approval Banner — only visible when there are unapproved drafts */}
+      {tabCounts.awaiting > 0 && (
+        <div className="bg-gradient-to-r from-emerald-950/90 via-teal-900/50 to-gray-900 rounded-2xl p-4 border border-emerald-500/50 flex items-center justify-between flex-wrap gap-3 shadow-xl">
           <div className="flex items-center space-x-3">
             <div className="p-2 rounded-xl bg-emerald-500/20 border border-emerald-500/40 text-emerald-300">
               <Sparkles className="w-5 h-5" />
             </div>
             <div>
               <span className="text-sm font-extrabold text-white tracking-wide">
-                {tabCounts.pending} Native Language Outreach Drafts Ready for Admin Approval
+                {tabCounts.awaiting} Draft{tabCounts.awaiting === 1 ? '' : 's'} Waiting for Your Approval
               </span>
               <p className="text-xs text-emerald-300 mt-0.5">
-                Drafts generated in prospect's native local language (VN, FR, DE, ES, JA, etc.) based on country location
+                Personalised outreach emails ready to review — approve them to queue for automatic sending
+                {tabCounts.inQueue > 0 && ` · ${tabCounts.inQueue} already approved & queued for auto-send`}
               </p>
             </div>
           </div>
@@ -1010,8 +1019,27 @@ function OutreachAgent() {
             className="bg-emerald-500 hover:bg-emerald-400 text-gray-950 font-black text-xs py-2.5 px-5 rounded-xl shadow-lg flex items-center space-x-2 transition-all active:scale-95 cursor-pointer"
           >
             <CheckCircle2 className="w-4 h-4" />
-            <span>1-Click Approve All {tabCounts.pending} Pending Drafts</span>
+            <span>Approve All {tabCounts.awaiting} Pending Drafts</span>
           </button>
+        </div>
+      )}
+
+      {/* In-Queue info banner — shown when all drafts are approved but some are waiting to auto-send */}
+      {tabCounts.awaiting === 0 && tabCounts.inQueue > 0 && (
+        <div className="bg-gradient-to-r from-indigo-950/80 via-blue-900/40 to-gray-900 rounded-2xl p-4 border border-indigo-500/40 flex items-center justify-between flex-wrap gap-3 shadow-xl">
+          <div className="flex items-center space-x-3">
+            <div className="p-2 rounded-xl bg-indigo-500/20 border border-indigo-500/40 text-indigo-300">
+              <Send className="w-5 h-5" />
+            </div>
+            <div>
+              <span className="text-sm font-extrabold text-white tracking-wide">
+                All Drafts Approved ✓ — {tabCounts.inQueue} Email{tabCounts.inQueue === 1 ? '' : 's'} Queued for Auto-Send
+              </span>
+              <p className="text-xs text-indigo-300 mt-0.5">
+                The scheduler sends up to {settings?.emailsPerBatch ?? 2} emails per hour between {settings?.emailSendWindowStartHour ?? 9}:00–{settings?.emailSendWindowEndHour ?? 20}:00 IST. Nothing left to approve.
+              </p>
+            </div>
+          </div>
         </div>
       )}
 
@@ -1053,10 +1081,45 @@ function OutreachAgent() {
       {/* Email Queue Settings */}
       {settings && (
         <div className="bg-gray-800 rounded-2xl p-6 shadow-xl border border-gray-700 space-y-3">
-          <h2 className="text-lg font-semibold text-white">Daily Email Queue</h2>
-          <p className="text-xs text-gray-500">
-            Emails you approve get sent automatically in small paced batches — {settings.emailsPerBatch ?? 2} per hour between {settings.emailSendWindowStartHour ?? 9}:00–{settings.emailSendWindowEndHour ?? 20}:00 IST, up to a daily cap. Keeps sending going even on days you can't check in.
-          </p>
+          <div className="flex items-center justify-between">
+            <div>
+              <h2 className="text-lg font-semibold text-white">Daily Email Queue</h2>
+              <p className="text-xs text-gray-500 mt-0.5">
+                Approved emails are auto-sent in small paced batches — {settings.emailsPerBatch ?? 2} per hour between {settings.emailSendWindowStartHour ?? 9}:00–{settings.emailSendWindowEndHour ?? 20}:00 IST, up to a daily cap.
+              </p>
+            </div>
+            <button
+              onClick={async () => {
+                setTriggeringSend(true);
+                setTriggerSendResult(null);
+                try {
+                  const res = await fetch(`${FUNCTIONS_DIRECT_API}/send-approved-batch`, { method: 'POST' });
+                  const data = await res.json();
+                  setTriggerSendResult(data);
+                  if (data.sent > 0) { await fetchProspects(); await fetchSettings(); }
+                } catch (e) {
+                  setTriggerSendResult({ error: e.message });
+                } finally {
+                  setTriggeringSend(false);
+                }
+              }}
+              disabled={triggeringSend}
+              title="Manually trigger a send batch right now — useful to test the queue or catch up if the scheduler missed a run"
+              className="flex items-center space-x-2 bg-blue-700 hover:bg-blue-600 disabled:opacity-50 text-white text-xs font-bold py-2.5 px-4 rounded-xl transition-all active:scale-95"
+            >
+              {triggeringSend ? <Loader2 className="w-4 h-4 animate-spin" /> : <Send className="w-4 h-4" />}
+              <span>{triggeringSend ? 'Sending…' : 'Trigger Send Now'}</span>
+            </button>
+          </div>
+          {triggerSendResult && (
+            <p className={`text-xs mt-1 ${triggerSendResult.error ? 'text-red-400' : triggerSendResult.sent > 0 ? 'text-green-400' : 'text-yellow-400'}`}>
+              {triggerSendResult.error
+                ? `❌ Error: ${triggerSendResult.error}`
+                : triggerSendResult.sent > 0
+                  ? `✅ Sent ${triggerSendResult.sent} email${triggerSendResult.sent === 1 ? '' : 's'} successfully.`
+                  : `ℹ️ No emails sent — ${triggerSendResult.reason || `queue is empty or outside the ${settings.emailSendWindowStartHour ?? 9}:00–${settings.emailSendWindowEndHour ?? 20}:00 IST window`}.`}
+            </p>
+          )}
           <div className="flex flex-wrap gap-4 items-end">
             <div>
               <label className="block text-xs text-gray-400 mb-1">Daily limit</label>
@@ -1079,7 +1142,11 @@ function OutreachAgent() {
               />
             </div>
             <div className="text-xs text-gray-500">
-              Sent today: {settings.emailSendDate === new Date().toISOString().slice(0, 10) ? (settings.emailsSentToday || 0) : 0} / {settings.dailyEmailSendLimit ?? 20}
+              {(() => {
+                const todayIST = new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' });
+                const sentToday = settings.emailSendDate === todayIST ? (settings.emailsSentToday || 0) : 0;
+                return `Sent today (IST): ${sentToday} / ${settings.dailyEmailSendLimit ?? 20}`;
+              })()}
             </div>
           </div>
         </div>

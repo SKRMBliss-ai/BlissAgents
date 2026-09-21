@@ -58,19 +58,52 @@ const enrichProspect = async (openai, prospect) => {
     if (!prototypeImageUrl && prospect.businessName) {
       try {
         const crypto = require('crypto');
-        const promptText = `A vibrant, ultra-high quality mobile phone mockup displaying a colorful, modern app home screen interface for ${prospect.businessName}, with rich UI cards, colorful action buttons, styled navigation icons, bold headers, product photography shot on soft cream studio backdrop with subtle shadow, no people`;
-        const genUrl = `https://image.pollinations.ai/prompt/${encodeURIComponent(promptText)}?width=768&height=1024&nologo=true&model=turbo`;
-        const imgRes = await fetch(genUrl);
-        if (imgRes.ok) {
-          const fileBuffer = Buffer.from(await imgRes.arrayBuffer());
-          const filePath = `prototype-images/${prospect.id || 'new'}-${Date.now()}.jpg`;
+        const promptText = `A vibrant, ultra-high quality mobile phone mockup screenshot of a fully designed app home screen for "${prospect.businessName}" — colorful UI with cards, buttons, icons, navigation bar, header, realistic content; no people, no external frame, no device border, no text overlays outside the UI`;
+
+        // Try turbo first, then fall back to flux if the image is too small (blank placeholder ~2KB)
+        const MIN_IMAGE_BYTES = 15000; // anything below 15 KB is a blank/error placeholder
+        const seed = Math.floor(Math.random() * 99999);
+        const models = ['turbo', 'flux'];
+        let fileBuffer = null;
+        let contentType = 'image/jpeg';
+
+        for (const model of models) {
+          const genUrl = `https://image.pollinations.ai/prompt/${encodeURIComponent(promptText)}?width=768&height=1024&nologo=true&model=${model}&seed=${seed}&enhance=true`;
+          console.log(`[auto-mockup] Trying model=${model} seed=${seed} for "${prospect.businessName}"`);
+          let imgRes;
+          try {
+            imgRes = await fetch(genUrl, { signal: AbortSignal.timeout ? AbortSignal.timeout(30000) : undefined });
+          } catch (fetchErr) {
+            console.warn(`[auto-mockup] fetch error with model=${model}:`, fetchErr.message);
+            continue;
+          }
+          if (!imgRes.ok) { console.warn(`[auto-mockup] HTTP ${imgRes.status} with model=${model}`); continue; }
+          const ct = imgRes.headers.get('content-type') || '';
+          if (!ct.startsWith('image/')) { console.warn(`[auto-mockup] Non-image content-type "${ct}" with model=${model}, skipping`); continue; }
+          const buf = Buffer.from(await imgRes.arrayBuffer());
+          if (buf.length < MIN_IMAGE_BYTES) {
+            console.warn(`[auto-mockup] Image too small (${buf.length} bytes) with model=${model} — likely blank, trying next model`);
+            continue;
+          }
+          fileBuffer = buf;
+          contentType = ct.split(';')[0].trim() || 'image/jpeg';
+          console.log(`[auto-mockup] Got valid image ${buf.length} bytes with model=${model}`);
+          break;
+        }
+
+        if (fileBuffer) {
+          const ext = contentType === 'image/png' ? 'png' : 'jpg';
+          const filePath = `prototype-images/${prospect.id || 'new'}-${Date.now()}.${ext}`;
           const bucket = admin.storage().bucket('bliss-agents-outreach.firebasestorage.app');
           const bucketFile = bucket.file(filePath);
           const token = crypto.randomUUID();
           await bucketFile.save(fileBuffer, {
-            metadata: { contentType: 'image/jpeg', metadata: { firebaseStorageDownloadTokens: token } },
+            metadata: { contentType, metadata: { firebaseStorageDownloadTokens: token } },
           });
           prototypeImageUrl = `https://firebasestorage.googleapis.com/v0/b/${bucket.name}/o/${encodeURIComponent(filePath)}?alt=media&token=${token}`;
+          console.log(`[auto-mockup] Saved mockup for "${prospect.businessName}" → ${filePath}`);
+        } else {
+          console.warn(`[auto-mockup] All models returned blank images for "${prospect.businessName}" — skipping mockup`);
         }
       } catch (e) {
         console.error(`[auto-mockup] Failed to generate mockup for "${prospect.businessName}":`, e.message);
