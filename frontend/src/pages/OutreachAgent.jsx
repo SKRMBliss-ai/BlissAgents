@@ -1430,15 +1430,20 @@ function OutreachAgent() {
                     )}
                   </div>
                   <div className="flex items-center gap-1.5 flex-wrap sm:ml-auto">
-                    {p.whatsapp && (
+                    {(p.whatsapp || p.phone) && (
                       <a
-                        href={whatsappLink(p.whatsapp, p.draftMessage)}
+                        href={whatsappLink(p.whatsapp || p.phone, p.draftMessage)}
                         target="_blank" rel="noopener noreferrer"
                         onClick={e => e.stopPropagation()}
-                        title={p.whatsappSentAt ? `Contacted via WhatsApp ${new Date(p.whatsappSentAt).toLocaleDateString()} — click to open again` : 'Open WhatsApp'}
-                        className={`flex-shrink-0 flex items-center justify-center w-7 h-7 rounded-lg border transition-all ${p.whatsappSentAt ? 'bg-green-900/40 border-green-700/50 text-green-300' : 'bg-gray-700 hover:bg-green-900/60 border-gray-600 hover:border-green-700/50 text-gray-300 hover:text-green-300'}`}
+                        title="Opens WhatsApp with pre-filled message draft — review and send manually inside WhatsApp"
+                        className={`flex-shrink-0 flex items-center space-x-1 border text-xs font-semibold py-1.5 px-2.5 rounded-lg transition-all ${
+                          p.whatsappSentAt 
+                            ? 'bg-green-900/50 hover:bg-green-800/70 border-green-600/70 text-green-200' 
+                            : 'bg-gray-800 hover:bg-green-900/60 border-gray-700 hover:border-green-700/50 text-gray-300 hover:text-green-200'
+                        }`}
                       >
-                        <Phone className="w-3.5 h-3.5" />
+                        <MessageSquare className="w-3.5 h-3.5 text-green-400" />
+                        <span>WhatsApp Draft</span>
                       </a>
                     )}
                     <button

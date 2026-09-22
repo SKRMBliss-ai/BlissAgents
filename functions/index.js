@@ -58,12 +58,12 @@ const enrichProspect = async (openai, prospect) => {
     if (!prototypeImageUrl && prospect.businessName) {
       try {
         const crypto = require('crypto');
-        const promptText = `A vibrant, ultra-high quality mobile phone mockup screenshot of a fully designed app home screen for "${prospect.businessName}" — colorful UI with cards, buttons, icons, navigation bar, header, realistic content; no people, no external frame, no device border, no text overlays outside the UI`;
+        const promptText = `Modern clean 2D mobile app UI screen design for "${prospect.businessName}", flat UI vector design, modern Figma user interface mockup, dark mode aesthetic with colorful cards, icons, clean typography, navigation bar, serene wellness app UI, high quality digital screen mockup, no physical phone device, no hands, no 3d background, no studio photo, flat 2D screenshot`;
 
-        // Try turbo first, then fall back to flux if the image is too small (blank placeholder ~2KB)
+        // Try flux first for high quality graphics, then fall back to turbo
         const MIN_IMAGE_BYTES = 15000; // anything below 15 KB is a blank/error placeholder
         const seed = Math.floor(Math.random() * 99999);
-        const models = ['turbo', 'flux'];
+        const models = ['flux', 'turbo'];
         let fileBuffer = null;
         let contentType = 'image/jpeg';
 
