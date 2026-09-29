@@ -173,12 +173,22 @@ const sendEmail = async ({ to, subject, body, fromName, trackingUrl, prototypeIm
   };
 
   if (prototypeImageUrl && typeof prototypeImageUrl === 'string' && prototypeImageUrl.trim()) {
-    mailOptions.attachments = [
-      {
+    // data: URIs can't use `path:` — nodemailer requires `content:` + `encoding: 'base64'`
+    // for inline base64 images. Regular URLs can use `path:` directly.
+    const dataUriMatch = prototypeImageUrl.trim().match(/^data:([^;]+);base64,(.+)$/s);
+    if (dataUriMatch) {
+      mailOptions.attachments = [{
+        filename: 'prototype-preview.png',
+        content: dataUriMatch[2],
+        encoding: 'base64',
+        contentType: dataUriMatch[1] || 'image/png',
+      }];
+    } else {
+      mailOptions.attachments = [{
         filename: 'prototype-preview.png',
         path: prototypeImageUrl.trim(),
-      },
-    ];
+      }];
+    }
   }
 
   const info = await transporter.sendMail(mailOptions);

@@ -919,14 +919,16 @@ const sleep = (ms) => new Promise(resolve => setTimeout(resolve, ms));
 // Sends a small batch of already-approved emails, paced to look human (a few per
 // hour, capped per day) rather than firing the whole daily quota at once. Never
 // sends anything the user hasn't explicitly approved first.
-const sendApprovedBatch = async () => {
+const sendApprovedBatch = async ({ force = false } = {}) => {
   const settings = prospectFinder.loadSettings();
   const now = new Date();
-  const hourIST = Number(now.toLocaleString('en-US', { timeZone: 'Asia/Kolkata', hour: '2-digit', hour12: false }));
+  // Use Intl.DateTimeFormat to reliably get just the numeric hour in IST.
+  // toLocaleString returns a full datetime string, not a bare hour number.
+  const hourIST = Number(new Intl.DateTimeFormat('en-US', { timeZone: 'Asia/Kolkata', hour: 'numeric', hour12: false }).format(now));
   const todayIST = now.toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' });
 
-  if (hourIST < (settings.emailSendWindowStartHour ?? 9) || hourIST >= (settings.emailSendWindowEndHour ?? 20)) {
-    return { sent: 0, reason: 'outside sending window' };
+  if (!force && (hourIST < (settings.emailSendWindowStartHour ?? 9) || hourIST >= (settings.emailSendWindowEndHour ?? 20))) {
+    return { sent: 0, reason: `outside sending window (current IST hour: ${hourIST})` };
   }
 
   const emailsSentToday = settings.emailSendDate === todayIST ? (settings.emailsSentToday || 0) : 0;
@@ -962,6 +964,7 @@ const sendApprovedBatch = async () => {
     .slice(0, batchSize);
 
   let sentCount = 0;
+  const sendErrors = [];
   for (const { prospect, kind } of queue) {
     try {
       const trackingUrl = `https://bliss-agents-outreach.web.app/api/outreach/track-open/${prospect.id}`;
@@ -999,16 +1002,21 @@ const sendApprovedBatch = async () => {
       await sleep(3000);
     } catch (error) {
       console.error(`[email queue] Failed to send to ${prospect.email}:`, error.message);
+      sendErrors.push({ email: prospect.email, error: error.message });
     }
   }
   outreachAgent.saveProspects(prospects);
   prospectFinder.saveSettings({ ...settings, emailsSentToday: emailsSentToday + sentCount, emailSendDate: todayIST });
-  return { sent: sentCount, queueSize: queue.length };
+  const result = { sent: sentCount, queueSize: queue.length, hourIST };
+  if (sendErrors.length) result.errors = sendErrors;
+  if (sentCount === 0 && queue.length === 0) result.reason = 'queue is empty — no approved emails pending';
+  return result;
 };
 
 app.post('/api/outreach/send-approved-batch', async (req, res) => {
   try {
-    res.json(await sendApprovedBatch());
+    const force = req.body?.force === true || req.query?.force === 'true';
+    res.json(await sendApprovedBatch({ force }));
   } catch (error) {
     console.error('send-approved-batch error:', error);
     res.status(500).json({ error: error.message });

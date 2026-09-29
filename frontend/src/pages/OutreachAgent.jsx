@@ -58,10 +58,14 @@ const emptyForm = {
   contactPerson: '', email: '', whatsapp: '', notes: '',
 };
 
-const whatsappLink = (whatsapp, message) => {
+const whatsappLink = (whatsapp, message, emailBody, prototypeImageUrl) => {
   const digits = (whatsapp || '').replace(/[^\d+]/g, '');
   if (!digits) return null;
-  const text = message ? `?text=${encodeURIComponent(message)}` : '';
+  let textContent = emailBody || message || '';
+  if (prototypeImageUrl && !prototypeImageUrl.startsWith('data:')) {
+    textContent += `\n\n📱 App Mockup / Visual Concept: ${prototypeImageUrl}`;
+  }
+  const text = textContent ? `?text=${encodeURIComponent(textContent)}` : '';
   return `https://wa.me/${digits.replace(/^\+/, '')}${text}`;
 };
 
@@ -144,24 +148,28 @@ const isPromoDue = (p) => !!p.promoEligibleDate && p.promoEligibleDate <= new Da
 // separate promo row, each on its own independent timeline.
 const computeSendStage = (p, kind = 'initial') => {
   if (kind === 'promo') {
+    if (p.promoSentAt) return 'Promo Sent';
+    if (!p.email && (p.promoApproved || p.promoEmailBody)) return 'Missing Email';
     if (p.promoApproved) return 'Promo In Queue';
     if (p.promoEmailBody && isPromoDue(p)) return 'Promo Ready';
-    if (p.promoSentAt) return 'Promo Sent';
     return null;
   }
   if (kind === 'followup') {
     if (p.followUpSentAt) return '1st Follow-up Sent';
+    if (!p.email && (p.followUpApproved || p.followUpEmailBody)) return 'Missing Email';
     if (p.followUpApproved) return 'Follow-up In Queue';
     if (p.followUpEmailBody && isFollowUpDue(p)) return 'Follow-up Ready';
     return null;
   }
   if (p.emailSentAt) return 'Sent';
+  if (!p.email && (p.emailApproved || p.draftEmailBody)) return 'Missing Email';
   if (p.emailApproved) return 'In Queue';
   if (p.draftEmailBody) return alreadyContactedElsewhere(p) ? null : 'Needs Review';
   return null;
 };
 
 const SEND_STAGE_COLOR = {
+  'Missing Email': 'bg-amber-900/80 border-amber-500 text-amber-100 font-bold animate-pulse',
   'Needs Review': 'bg-gray-800 border-gray-600 text-gray-400',
   'In Queue': 'bg-indigo-900/40 border-indigo-600 text-indigo-300',
   'Sent': 'bg-blue-900/40 border-blue-600 text-blue-300',
@@ -183,18 +191,54 @@ const contactTier = (p) => {
   return 3;
 };
 
-// Surfaces the two calls-to-action the user actually cares about triaging
-// each morning: brand-new leads reachable right now (by email or WhatsApp)
-// worth a first outreach today, and existing contacts whose follow-up date
-// has arrived or passed. Everything else gets no badge and just falls back
-// to normal contact-tier ordering. Reachable = has email or valid WhatsApp —
-// a website alone isn't a contact channel, so tier 2 (website-only) doesn't
-// qualify as "Must Contact".
+// Surfaces the calls-to-action the user actually cares about triaging
+// each morning: brand-new leads reachable right now worth a first outreach,
+// and existing contacts whose follow-up date has arrived.
+// Items ALREADY approved & queued for sending (or already sent) have had their action taken
+// and return label: null so they don't clutter Priority Action.
 const isReachable = (p) => !!p.email || (!!p.whatsapp && !p.whatsappInvalid);
-const priorityInfo = (p) => {
+const priorityInfo = (p, kind = 'initial') => {
   const tier = contactTier(p);
-  if (isReachable(p) && p.status === 'New') return { label: 'Must Contact', rank: 0 };
-  if (isFollowUpDue(p) && p.status !== 'Client' && p.status !== 'Not Interested') return { label: 'Must Follow Up', rank: 1 };
+  const stage = computeSendStage(p, kind);
+
+  if (stage === 'Missing Email') {
+    return { label: 'Needs Email', rank: 0 };
+  }
+
+  // If already approved & queued or already sent, action is ALREADY taken — no priority action needed!
+  if (
+    stage === 'In Queue' ||
+    stage === 'Follow-up In Queue' ||
+    stage === 'Promo In Queue' ||
+    stage === 'Sent' ||
+    stage === '1st Follow-up Sent' ||
+    stage === 'Promo Sent'
+  ) {
+    return { label: null, rank: tier + 2 };
+  }
+
+  if (kind === 'followup') {
+    if (isFollowUpDue(p) && p.status !== 'Client' && p.status !== 'Not Interested') {
+      return { label: 'Must Follow Up', rank: 1 };
+    }
+    return { label: null, rank: tier + 2 };
+  }
+
+  if (kind === 'promo') {
+    if (isPromoDue(p) && p.status !== 'Client' && p.status !== 'Not Interested') {
+      return { label: 'Must Promo', rank: 1 };
+    }
+    return { label: null, rank: tier + 2 };
+  }
+
+  if (isReachable(p) && p.status === 'New') {
+    return { label: 'Must Contact', rank: 0 };
+  }
+
+  if (isFollowUpDue(p) && p.status !== 'Client' && p.status !== 'Not Interested') {
+    return { label: 'Must Follow Up', rank: 1 };
+  }
+
   return { label: null, rank: tier + 2 };
 };
 
@@ -209,6 +253,19 @@ const contactedVia = (p) => {
   if (p.socialSentAt) channels.push('Insta/FB');
   if (!channels.length && p.status && p.status !== 'New') channels.push(p.status);
   return channels.length ? channels.join(' + ') : null;
+};
+
+// Returns the ISO timestamp of the most recent outreach action across all channels.
+const lastContactedAt = (p) => {
+  const ts = [
+    p.emailSentAt,
+    p.followUpSentAt,
+    p.promoSentAt,
+    p.whatsappSentAt,
+    p.socialSentAt,
+  ].filter(Boolean);
+  if (!ts.length) return null;
+  return ts.reduce((a, b) => (a > b ? a : b));
 };
 
 const googleSearchLink = (businessName, notes) => {
@@ -288,6 +345,7 @@ function OutreachAgent() {
   const [nonIndianFilter, setNonIndianFilter] = useState(false);
   const [ukOnlyFilter, setUkOnlyFilter] = useState(false);
   const [priorityOnlyFilter, setPriorityOnlyFilter] = useState(false);
+  const [noWebsiteFilter, setNoWebsiteFilter] = useState(false);
   const [expandedQueueIds, setExpandedQueueIds] = useState(new Set());
   const [redrafting, setRedrafting] = useState(false);
   const [redraftResult, setRedraftResult] = useState(null);
@@ -312,10 +370,17 @@ function OutreachAgent() {
   const [triggerSendResult, setTriggerSendResult] = useState(null);
 
   // Layout View Tabs & Pagination State
-  const [activeTab, setActiveTab] = useState('all'); // 'all' | 'priority' | 'pending' | 'contacted'
+  const [activeTab, setActiveTab] = useState('all'); // 'all' | 'priority' | 'awaiting' | 'inQueue' | 'contacted'
   const [searchQuery, setSearchQuery] = useState('');
   const [currentPage, setCurrentPage] = useState(1);
   const [pageSize, setPageSize] = useState(20);
+
+  // Floating toast notification
+  const [toast, setToast] = useState(null); // { msg, type } | null
+  const showToast = (msg, type = 'info') => {
+    setToast({ msg, type });
+    setTimeout(() => setToast(null), 4000);
+  };
 
   const currentActiveMockupProspect = useMemo(() => {
     if (!activeMockupProspect) return null;
@@ -600,6 +665,35 @@ function OutreachAgent() {
     }
   };
 
+  // Resizes + compresses an image File/Blob to a JPEG Blob via canvas.
+  // Max dimension: 900px (maintains aspect ratio). Quality: 0.75.
+  // Keeps the base64 payload well under Firestore's 1 MB document limit.
+  const compressImage = (file) => new Promise((resolve, reject) => {
+    const MAX_PX = 900;
+    const QUALITY = 0.75;
+    const img = new Image();
+    const objectUrl = URL.createObjectURL(file);
+    img.onload = () => {
+      URL.revokeObjectURL(objectUrl);
+      let { naturalWidth: w, naturalHeight: h } = img;
+      if (w > MAX_PX || h > MAX_PX) {
+        if (w >= h) { h = Math.round(h * MAX_PX / w); w = MAX_PX; }
+        else         { w = Math.round(w * MAX_PX / h); h = MAX_PX; }
+      }
+      const canvas = document.createElement('canvas');
+      canvas.width  = w;
+      canvas.height = h;
+      canvas.getContext('2d').drawImage(img, 0, 0, w, h);
+      canvas.toBlob(
+        (blob) => blob ? resolve(blob) : reject(new Error('Canvas compression failed')),
+        'image/jpeg',
+        QUALITY,
+      );
+    };
+    img.onerror = () => { URL.revokeObjectURL(objectUrl); reject(new Error('Could not load image')); };
+    img.src = objectUrl;
+  });
+
   // Attaches a one-off visual mockup (generated externally, e.g. via an
   // image-gen tool) showing the idea being pitched — optional, reviewed
   // alongside the draft before approving/sending, never auto-generated.
@@ -607,8 +701,10 @@ function OutreachAgent() {
     if (!file) return;
     setBusyId(p.id + '-prototype');
     try {
+      // Compress before upload so the base64 stays under Firestore's 1 MB limit.
+      const compressed = await compressImage(file);
       const formData = new FormData();
-      formData.append('image', file);
+      formData.append('image', compressed, 'mockup.jpg');
       const res = await fetch(`${FUNCTIONS_DIRECT_API}/prospects/${p.id}/prototype-image`, { method: 'POST', body: formData });
       const data = await res.json();
       if (data.error) throw new Error(data.error);
@@ -654,21 +750,39 @@ function OutreachAgent() {
     }
   };
 
-  const handleApproveEmail = (p) => updateProspect(p.id, {
-    emailApproved: true, approvedAt: new Date().toISOString(),
-  });
+  const handleApproveEmail = (p) => {
+    if (!p.email) {
+      showToast('⚠️ Missing Email Address — Please enter an email address before queuing.', 'warning');
+      return;
+    }
+    return updateProspect(p.id, {
+      emailApproved: true, approvedAt: new Date().toISOString(),
+    });
+  };
 
   const handleUnapproveEmail = (p) => updateProspect(p.id, { emailApproved: false });
 
-  const handleApproveFollowUp = (p) => updateProspect(p.id, {
-    followUpApproved: true, followUpApprovedAt: new Date().toISOString(),
-  });
+  const handleApproveFollowUp = (p) => {
+    if (!p.email) {
+      showToast('⚠️ Missing Email Address — Please enter an email address before queuing follow-up.', 'warning');
+      return;
+    }
+    return updateProspect(p.id, {
+      followUpApproved: true, followUpApprovedAt: new Date().toISOString(),
+    });
+  };
 
   const handleUnapproveFollowUp = (p) => updateProspect(p.id, { followUpApproved: false });
 
-  const handleApprovePromo = (p) => updateProspect(p.id, {
-    promoApproved: true, promoApprovedAt: new Date().toISOString(),
-  });
+  const handleApprovePromo = (p) => {
+    if (!p.email) {
+      showToast('⚠️ Missing Email Address — Please enter an email address before queuing promo.', 'warning');
+      return;
+    }
+    return updateProspect(p.id, {
+      promoApproved: true, promoApprovedAt: new Date().toISOString(),
+    });
+  };
 
   const handleUnapprovePromo = (p) => updateProspect(p.id, { promoApproved: false });
 
@@ -695,6 +809,43 @@ function OutreachAgent() {
 
   const handleMarkWhatsAppInvalid = (p) => updateProspect(p.id, { whatsappInvalid: true });
   const handleUnmarkWhatsAppInvalid = (p) => updateProspect(p.id, { whatsappInvalid: false });
+
+  // Opens WhatsApp with the pre-filled message. If a prototype image is attached,
+  // first copies it to the clipboard so the user can paste it straight into the chat.
+  const handleWhatsAppDraft = async (e, p) => {
+    e.stopPropagation();
+    const link = whatsappLink(p.whatsapp || p.phone, p.draftMessage, p.draftEmailBody, p.prototypeImageUrl);
+    if (!link) return;
+
+    if (p.prototypeImageUrl) {
+      try {
+        const res = await fetch(p.prototypeImageUrl);
+        const blob = await res.blob();
+        // ClipboardItem requires the image to be a supported MIME type.
+        const mimeType = blob.type && blob.type.startsWith('image/') ? blob.type : 'image/png';
+        const pngBlob = mimeType === 'image/png' ? blob : await new Promise((resolve, reject) => {
+          const img = new Image();
+          img.crossOrigin = 'anonymous';
+          img.onload = () => {
+            const canvas = document.createElement('canvas');
+            canvas.width = img.naturalWidth;
+            canvas.height = img.naturalHeight;
+            canvas.getContext('2d').drawImage(img, 0, 0);
+            canvas.toBlob(b => b ? resolve(b) : reject(new Error('canvas toBlob failed')), 'image/png');
+          };
+          img.onerror = reject;
+          img.src = URL.createObjectURL(blob);
+        });
+        await navigator.clipboard.write([new ClipboardItem({ 'image/png': pngBlob })]);
+        showToast('📋 Image copied! Open WhatsApp, then paste (Ctrl+V / long-press) into the chat.', 'success');
+      } catch (err) {
+        console.warn('Could not copy image to clipboard:', err);
+        showToast('⚠️ Could not auto-copy image — attach it manually in WhatsApp.', 'warning');
+      }
+    }
+
+    window.open(link, '_blank', 'noopener,noreferrer');
+  };
 
   // For outreach sent as an FB/Instagram DM outside the app (the app can't
   // automate social DMs), so it's still tracked as a real contact touch.
@@ -777,8 +928,15 @@ function OutreachAgent() {
       ['No Response', 'Interested', 'Meeting Booked', 'Client', 'Not Interested'].includes(p.status)
     ).length;
     const emailsOpened = prospects.filter(p => p.emailOpenedAt).length;
-    const queuedForSend = prospects.filter(p => p.emailApproved && !p.emailSentAt).length;
-    return { total, reachedOut, followedUp, emailsOpened, queuedForSend };
+    const queuedForSend = prospects.filter(p =>
+      (p.emailApproved && !p.emailSentAt && Boolean(p.email)) ||
+      (p.followUpApproved && !p.followUpSentAt && Boolean(p.email)) ||
+      (p.promoApproved && Boolean(p.email))
+    ).length;
+    const approvedMissingEmail = prospects.filter(p =>
+      ((p.emailApproved && !p.emailSentAt) || (p.followUpApproved && !p.followUpSentAt) || p.promoApproved) && !p.email
+    ).length;
+    return { total, reachedOut, followedUp, emailsOpened, queuedForSend, approvedMissingEmail };
   }, [prospects]);
 
   // The single unified list — replaces the old separate "Approval Queue" +
@@ -806,7 +964,7 @@ function OutreachAgent() {
     // regardless of fit score or anything else. Lower = higher up the list.
     const sortTier = ({ p, kind }) => {
       const stage = computeSendStage(p, kind);
-      const priority = priorityInfo(p).label;
+      const priority = priorityInfo(p, kind).label;
       if (stage === 'Needs Review' || stage === 'Follow-up Ready' || stage === 'Promo Ready') {
         return priority === 'Must Contact' ? 0 : priority === 'Must Follow Up' ? 1 : 2;
       }
@@ -820,43 +978,47 @@ function OutreachAgent() {
       .filter(({ p }) => !emailOnlyFilter || !!p.email)
       .filter(({ p }) => !nonIndianFilter || !(p.notes || '').toLowerCase().includes('india'))
       .filter(({ p }) => !ukOnlyFilter || isUK(p))
-      .filter(({ p }) => !priorityOnlyFilter || priorityInfo(p).label !== null)
+      .filter(({ p, kind }) => !priorityOnlyFilter || priorityInfo(p, kind).label !== null)
+      .filter(({ p }) => !noWebsiteFilter || (!p.website && !!p.email))
       .sort((a, b) => {
         const at = sortTier(a);
         const bt = sortTier(b);
         if (at !== bt) return at - bt;
+        // No-website prospects sort BEFORE those with a website within the same tier —
+        // they're the highest-value leads (clear digital gap + reachable by email).
+        const aNoWeb = contactTier(a.p) === 0 ? 0 : 1;
+        const bNoWeb = contactTier(b.p) === 0 ? 0 : 1;
+        if (aNoWeb !== bNoWeb) return aNoWeb - bNoWeb;
         const ae = a.p.email ? 0 : 1;
         const be = b.p.email ? 0 : 1;
         if (ae !== be) return ae - be;
         const as = parseFitScore(a.p.notes) ?? -1;
         const bs = parseFitScore(b.p.notes) ?? -1;
         if (as !== bs) return bs - as;
-        return priorityInfo(a.p).rank - priorityInfo(b.p).rank || (a.p.createdAt || '').localeCompare(b.p.createdAt || '');
+        return priorityInfo(a.p, a.kind).rank - priorityInfo(b.p, b.kind).rank || (a.p.createdAt || '').localeCompare(b.p.createdAt || '');
       });
-  }, [prospects, categoryFilter, emailOnlyFilter, nonIndianFilter, ukOnlyFilter, priorityOnlyFilter]);
+  }, [prospects, categoryFilter, emailOnlyFilter, nonIndianFilter, ukOnlyFilter, priorityOnlyFilter, noWebsiteFilter]);
 
   const tabCounts = useMemo(() => {
     let priority = 0;
     let awaiting = 0; // Needs Review only — drafts waiting for your approval click
     let inQueue  = 0; // Already approved, waiting to be auto-sent
-    let pending  = 0; // awaiting + inQueue (used for the tab badge only)
     let contacted = 0;
 
     approvalQueue.forEach(({ p, kind }) => {
-      const pInfo = priorityInfo(p);
+      const pInfo = priorityInfo(p, kind);
       if (pInfo && pInfo.label !== null) priority++;
       const stage = computeSendStage(p, kind);
-      if (stage === 'Needs Review' || stage === 'Follow-up Ready' || stage === 'Promo Ready') { awaiting++; pending++; }
-      if (stage === 'In Queue' || stage === 'Follow-up In Queue' || stage === 'Promo In Queue') { inQueue++; pending++; }
+      if (stage === 'Needs Review' || stage === 'Follow-up Ready' || stage === 'Promo Ready') awaiting++;
+      if (stage === 'In Queue' || stage === 'Follow-up In Queue' || stage === 'Promo In Queue') inQueue++;
       if (contactedVia(p) !== null || (p.status && p.status !== 'New')) contacted++;
     });
 
     return {
       all: approvalQueue.length,
       priority,
-      awaiting,  // banner uses this — only truly unapproved items
-      inQueue,   // already approved, auto-queued for sending
-      pending,   // tab badge total
+      awaiting,
+      inQueue,
       contacted,
     };
   }, [approvalQueue]);
@@ -865,14 +1027,25 @@ function OutreachAgent() {
     let list = approvalQueue;
 
     if (activeTab === 'priority') {
-      list = list.filter(({ p }) => priorityInfo(p).label !== null);
-    } else if (activeTab === 'pending') {
+      list = list.filter(({ p, kind }) => priorityInfo(p, kind).label !== null);
+    } else if (activeTab === 'awaiting') {
       list = list.filter(({ p, kind }) => {
         const stage = computeSendStage(p, kind);
-        return stage === 'Needs Review' || stage === 'Follow-up Ready' || stage === 'Promo Ready' || stage === 'In Queue';
+        return stage === 'Needs Review' || stage === 'Follow-up Ready' || stage === 'Promo Ready';
+      });
+    } else if (activeTab === 'inQueue') {
+      list = list.filter(({ p, kind }) => {
+        const stage = computeSendStage(p, kind);
+        return stage === 'In Queue' || stage === 'Follow-up In Queue' || stage === 'Promo In Queue';
       });
     } else if (activeTab === 'contacted') {
       list = list.filter(({ p }) => contactedVia(p) !== null || (p.status && p.status !== 'New'));
+      // Sort by most recently contacted first
+      list = [...list].sort((a, b) => {
+        const at = lastContactedAt(a.p) || a.p.lastContactDate || '';
+        const bt = lastContactedAt(b.p) || b.p.lastContactDate || '';
+        return bt.localeCompare(at); // descending: most recent first
+      });
     }
 
     if (searchQuery.trim()) {
@@ -956,7 +1129,7 @@ function OutreachAgent() {
   const handleBulkApprovePending = async () => {
     const pendingItems = approvalQueue.filter(item => {
       const stage = computeSendStage(item.p, item.kind);
-      return stage === 'Needs Review';
+      return stage === 'Needs Review' || stage === 'Follow-up Ready' || stage === 'Promo Ready';
     });
     if (pendingItems.length === 0) {
       alert('No items in the current view are currently waiting for approval.');
@@ -972,6 +1145,19 @@ function OutreachAgent() {
 
   return (
     <div className="max-w-[1550px] w-full mx-auto space-y-8 animate-in fade-in duration-500">
+      {/* Floating Toast */}
+      {toast && (
+        <div
+          className={`fixed bottom-6 left-1/2 -translate-x-1/2 z-50 flex items-center gap-3 px-5 py-3 rounded-xl shadow-2xl border text-sm font-semibold animate-in slide-in-from-bottom-4 duration-300 ${
+            toast.type === 'success' ? 'bg-green-900/95 border-green-600 text-green-100'
+            : toast.type === 'warning' ? 'bg-amber-900/95 border-amber-600 text-amber-100'
+            : 'bg-gray-800/95 border-gray-600 text-gray-100'
+          }`}
+        >
+          <span>{toast.msg}</span>
+          <button onClick={() => setToast(null)} className="ml-2 text-white/60 hover:text-white transition-colors text-base leading-none">&times;</button>
+        </div>
+      )}
       <header className="flex justify-between items-center bg-gray-800 p-6 rounded-2xl shadow-xl border border-gray-700">
         <div>
           <h1 className="text-3xl font-bold bg-gradient-to-r from-emerald-400 to-teal-400 bg-clip-text text-transparent">
@@ -1087,13 +1273,33 @@ function OutreachAgent() {
               <p className="text-xs text-gray-500 mt-0.5">
                 Approved emails are auto-sent in small paced batches — {settings.emailsPerBatch ?? 2} per hour between {settings.emailSendWindowStartHour ?? 9}:00–{settings.emailSendWindowEndHour ?? 20}:00 IST, up to a daily cap.
               </p>
+              <div className="flex items-center gap-2 mt-2 flex-wrap text-xs">
+                <span className={`px-2.5 py-1 rounded-full font-semibold border ${
+                  stats.queuedForSend > 0
+                    ? 'bg-green-950/60 border-green-700/60 text-green-300'
+                    : 'bg-gray-900 border-gray-700 text-gray-400'
+                }`}>
+                  📬 {stats.queuedForSend} ready in queue
+                </span>
+                {stats.approvedMissingEmail > 0 && (
+                  <span className="px-2.5 py-1 rounded-full font-semibold border bg-amber-950/70 border-amber-600/70 text-amber-300 flex items-center gap-1">
+                    <span>⚠️</span>
+                    <span>{stats.approvedMissingEmail} approved prospect{stats.approvedMissingEmail === 1 ? '' : 's'} missing email (cannot send until email is added)</span>
+                  </span>
+                )}
+              </div>
             </div>
             <button
               onClick={async () => {
                 setTriggeringSend(true);
                 setTriggerSendResult(null);
                 try {
-                  const res = await fetch(`${FUNCTIONS_DIRECT_API}/send-approved-batch`, { method: 'POST' });
+                  const res = await fetch(`${FUNCTIONS_DIRECT_API}/send-approved-batch`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    // force:true bypasses the IST time-window check so manual triggers always work
+                    body: JSON.stringify({ force: true }),
+                  });
                   const data = await res.json();
                   setTriggerSendResult(data);
                   if (data.sent > 0) { await fetchProspects(); await fetchSettings(); }
@@ -1112,13 +1318,23 @@ function OutreachAgent() {
             </button>
           </div>
           {triggerSendResult && (
-            <p className={`text-xs mt-1 ${triggerSendResult.error ? 'text-red-400' : triggerSendResult.sent > 0 ? 'text-green-400' : 'text-yellow-400'}`}>
-              {triggerSendResult.error
-                ? `❌ Error: ${triggerSendResult.error}`
-                : triggerSendResult.sent > 0
-                  ? `✅ Sent ${triggerSendResult.sent} email${triggerSendResult.sent === 1 ? '' : 's'} successfully.`
-                  : `ℹ️ No emails sent — ${triggerSendResult.reason || `queue is empty or outside the ${settings.emailSendWindowStartHour ?? 9}:00–${settings.emailSendWindowEndHour ?? 20}:00 IST window`}.`}
-            </p>
+            <div className="text-xs mt-1 space-y-1">
+              <p className={triggerSendResult.error ? 'text-red-400' : triggerSendResult.sent > 0 ? 'text-green-400' : 'text-yellow-400'}>
+                {triggerSendResult.error
+                  ? `❌ Error: ${triggerSendResult.error}`
+                  : triggerSendResult.sent > 0
+                    ? `✅ Sent ${triggerSendResult.sent} email${triggerSendResult.sent === 1 ? '' : 's'} successfully (IST hour: ${triggerSendResult.hourIST ?? '?'}).`
+                    : `ℹ️ No emails sent — ${triggerSendResult.reason || `queue is empty or outside the ${settings.emailSendWindowStartHour ?? 9}:00–${settings.emailSendWindowEndHour ?? 20}:00 IST window`}.`}
+              </p>
+              {triggerSendResult.errors?.length > 0 && (
+                <div className="text-red-400 bg-red-950/40 border border-red-800/50 rounded-lg p-2 space-y-0.5">
+                  <p className="font-semibold">⚠️ SMTP send errors:</p>
+                  {triggerSendResult.errors.map((e, i) => (
+                    <p key={i} className="font-mono text-[10px] leading-tight">{e.email}: {e.error}</p>
+                  ))}
+                </div>
+              )}
+            </div>
           )}
           <div className="flex flex-wrap gap-4 items-end">
             <div>
@@ -1186,16 +1402,30 @@ function OutreachAgent() {
             </button>
 
             <button
-              onClick={() => { setActiveTab('pending'); setCurrentPage(1); }}
+              onClick={() => { setActiveTab('awaiting'); setCurrentPage(1); }}
               className={`flex items-center space-x-2 text-xs font-semibold px-4 py-2.5 rounded-xl border transition-all ${
-                activeTab === 'pending'
+                activeTab === 'awaiting'
                   ? 'bg-purple-600 border-purple-500 text-white shadow-lg shadow-purple-900/30'
                   : 'bg-gray-900/60 border-gray-700 text-gray-400 hover:bg-gray-700 hover:text-white'
               }`}
             >
               <span>⏳ Needs Review</span>
-              <span className={`px-2 py-0.5 rounded-full text-[10px] ${activeTab === 'pending' ? 'bg-purple-700 text-purple-100' : 'bg-gray-800 text-gray-400'}`}>
-                {tabCounts.pending}
+              <span className={`px-2 py-0.5 rounded-full text-[10px] ${activeTab === 'awaiting' ? 'bg-purple-700 text-purple-100' : 'bg-gray-800 text-gray-400'}`}>
+                {tabCounts.awaiting}
+              </span>
+            </button>
+
+            <button
+              onClick={() => { setActiveTab('inQueue'); setCurrentPage(1); }}
+              className={`flex items-center space-x-2 text-xs font-semibold px-4 py-2.5 rounded-xl border transition-all ${
+                activeTab === 'inQueue'
+                  ? 'bg-indigo-600 border-indigo-500 text-white shadow-lg shadow-indigo-900/30'
+                  : 'bg-gray-900/60 border-gray-700 text-gray-400 hover:bg-gray-700 hover:text-white'
+              }`}
+            >
+              <span>📬 In Queue</span>
+              <span className={`px-2 py-0.5 rounded-full text-[10px] ${activeTab === 'inQueue' ? 'bg-indigo-700 text-indigo-100' : 'bg-gray-800 text-gray-400'}`}>
+                {tabCounts.inQueue}
               </span>
             </button>
 
@@ -1217,11 +1447,12 @@ function OutreachAgent() {
           <div className="flex items-center space-x-2">
             <button
               onClick={handleBulkApprovePending}
-              className="flex items-center space-x-1.5 bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold py-2 px-3 rounded-lg shadow transition-all active:scale-95 cursor-pointer"
-              title="Approves all currently pending drafts in 1 click"
+              disabled={tabCounts.awaiting === 0}
+              className="flex items-center space-x-1.5 bg-emerald-600 hover:bg-emerald-500 disabled:opacity-40 disabled:pointer-events-none text-white text-xs font-bold py-2 px-3 rounded-lg shadow transition-all active:scale-95 cursor-pointer"
+              title="Approves all currently un-approved drafts in 1 click"
             >
               <CheckCircle2 className="w-3.5 h-3.5" />
-              <span>Approve All Pending ({tabCounts.pending})</span>
+              <span>Approve All Pending ({tabCounts.awaiting})</span>
             </button>
             <button
               onClick={handleRedraftPending}
@@ -1303,6 +1534,10 @@ function OutreachAgent() {
               <input type="checkbox" checked={ukOnlyFilter} onChange={(e) => { setUkOnlyFilter(e.target.checked); setCurrentPage(1); }} className="rounded border-gray-700 bg-gray-900 text-emerald-600 focus:ring-emerald-600" />
               UK Only
             </label>
+            <label className="flex items-center gap-1.5 text-xs font-semibold cursor-pointer text-emerald-300" title="Show only prospects with no website — highest-value leads who clearly need the service">
+              <input type="checkbox" checked={noWebsiteFilter} onChange={(e) => { setNoWebsiteFilter(e.target.checked); setCurrentPage(1); }} className="rounded border-gray-700 bg-gray-900 text-emerald-600 focus:ring-emerald-600" />
+              🚀 No Website
+            </label>
 
             <div className="flex items-center space-x-1.5 border-l border-gray-700 pl-3">
               <span className="text-xs text-gray-400">Rows:</span>
@@ -1368,7 +1603,7 @@ function OutreachAgent() {
               const unapproveHandler = kind === 'initial' ? handleUnapproveEmail : kind === 'followup' ? handleUnapproveFollowUp : handleUnapprovePromo;
               const isApproved = kind === 'initial' ? !!p.emailApproved : kind === 'followup' ? !!p.followUpApproved : !!p.promoApproved;
               const stage = computeSendStage(p, kind);
-              const priorityLabel = priorityInfo(p).label;
+              const priorityLabel = priorityInfo(p, kind).label;
               return (
                 <div key={p.id + kind} className="bg-gray-900/60 border border-gray-700 rounded-xl p-2.5 transition-all hover:border-gray-600">
                   <div className="flex flex-col sm:flex-row sm:items-center gap-1.5">
@@ -1379,6 +1614,14 @@ function OutreachAgent() {
                         className={`flex-shrink-0 text-[10px] px-1.5 py-0.5 rounded-full font-bold border ${priorityLabel === 'Must Contact' ? 'bg-red-900/40 border-red-600 text-red-300' : 'bg-amber-900/40 border-amber-600 text-amber-300'}`}
                       >
                         {priorityLabel}
+                      </span>
+                    )}
+                    {contactTier(p) === 0 && (
+                      <span
+                        title="No website yet — highest-value lead. Clear digital gap, reachable by email."
+                        className="flex-shrink-0 text-[10px] px-1.5 py-0.5 rounded-full font-bold border bg-emerald-900/40 border-emerald-600 text-emerald-300"
+                      >
+                        🚀 No Website
                       </span>
                     )}
                     {kind === 'followup' && (
@@ -1403,6 +1646,22 @@ function OutreachAgent() {
                         {stage === 'Promo Sent' && p.promoSentAt && <span className="font-normal opacity-80">{new Date(p.promoSentAt).toLocaleDateString()} · next {p.promoEligibleDate}</span>}
                       </span>
                     )}
+                    {activeTab === 'contacted' && (() => {
+                      const lc = lastContactedAt(p);
+                      if (!lc) return null;
+                      const d = new Date(lc);
+                      const diffDays = Math.floor((Date.now() - d.getTime()) / 86400000);
+                      const label = diffDays === 0 ? 'Today' : diffDays === 1 ? 'Yesterday' : `${diffDays}d ago`;
+                      return (
+                        <span
+                          title={`Last contacted: ${d.toLocaleString()}`}
+                          className="flex-shrink-0 inline-flex items-center gap-1 text-[10px] px-1.5 py-0.5 rounded-full font-semibold border whitespace-nowrap bg-indigo-900/30 border-indigo-700/50 text-indigo-300"
+                        >
+                          <span>📅</span>
+                          <span>{label}</span>
+                        </span>
+                      );
+                    })()}
                     <span className="flex-shrink-0 flex items-center gap-1.5 flex-nowrap min-w-0">
                       <a
                         href={googleSearchLink(p.businessName, p.notes)}
@@ -1426,16 +1685,26 @@ function OutreachAgent() {
                       )}
                     </span>
                     {!p.email && (
-                      <span className="flex-shrink-0 text-[10px] text-gray-500 italic">no email — see Details</span>
+                      <div className="flex-shrink-0 flex items-center gap-1.5 bg-amber-950/70 border border-amber-500/80 rounded-lg px-2.5 py-1 shadow-md shadow-amber-950/50" onClick={e => e.stopPropagation()}>
+                        <span className="text-amber-300 text-xs font-bold animate-pulse">⚠️ Add Email:</span>
+                        <input
+                          className="w-48 bg-gray-950 border border-amber-500/60 focus:border-amber-400 rounded-md px-2 py-0.5 text-white text-xs outline-none placeholder:text-gray-500"
+                          placeholder="e.g. name@domain.com"
+                          title="Enter email address to enable queueing and sending"
+                          onClick={e => e.stopPropagation()}
+                          onKeyDown={e => { if (e.key === 'Enter') e.target.blur(); }}
+                          onBlur={e => { if (e.target.value.trim()) handleFieldChange(p.id, 'email', e.target.value.trim()); }}
+                        />
+                      </div>
                     )}
                   </div>
                   <div className="flex items-center gap-1.5 flex-wrap sm:ml-auto">
                     {(p.whatsapp || p.phone) && (
-                      <a
-                        href={whatsappLink(p.whatsapp || p.phone, p.draftMessage)}
-                        target="_blank" rel="noopener noreferrer"
-                        onClick={e => e.stopPropagation()}
-                        title="Opens WhatsApp with pre-filled message draft — review and send manually inside WhatsApp"
+                      <button
+                        onClick={(e) => handleWhatsAppDraft(e, p)}
+                        title={p.prototypeImageUrl
+                          ? "Copies image to clipboard then opens WhatsApp with pre-filled message — paste the image in the chat"
+                          : "Opens WhatsApp with pre-filled message draft — review and send manually inside WhatsApp"}
                         className={`flex-shrink-0 flex items-center space-x-1 border text-xs font-semibold py-1.5 px-2.5 rounded-lg transition-all ${
                           p.whatsappSentAt 
                             ? 'bg-green-900/50 hover:bg-green-800/70 border-green-600/70 text-green-200' 
@@ -1444,7 +1713,8 @@ function OutreachAgent() {
                       >
                         <MessageSquare className="w-3.5 h-3.5 text-green-400" />
                         <span>WhatsApp Draft</span>
-                      </a>
+                        {p.prototypeImageUrl && <span title="Image will be copied to clipboard" className="text-purple-400">📎</span>}
+                      </button>
                     )}
                     <button
                       onClick={(e) => { e.stopPropagation(); p.socialSentAt ? handleUnmarkSocialSent(p) : handleMarkSocialSent(p); }}
@@ -1596,23 +1866,35 @@ function OutreachAgent() {
                         </>
                       )}
                       {body && (
-                        <div className="bg-gray-900 border border-gray-700 rounded-lg p-2 space-y-2">
-                          <div className="text-xs text-gray-400 mb-1.5">Visual prototype (optional — shown in the email if attached)</div>
+                        <div className="bg-gray-900 border border-gray-700 rounded-lg p-3 space-y-3">
+                          <div className="text-xs font-semibold text-gray-300">Visual prototype (shown in email & WhatsApp attachments)</div>
                           {p.prototypeImageUrl ? (
-                            <div className="flex items-start space-x-2">
-                              <img src={p.prototypeImageUrl} alt="Prototype mockup" className="w-32 rounded-lg border border-gray-700" />
-                              <button
-                                onClick={() => handleRemovePrototype(p)}
-                                disabled={busyId === p.id + '-prototype'}
-                                className="text-xs text-gray-400 hover:text-red-400 underline disabled:opacity-50"
-                              >
-                                Remove
-                              </button>
+                            <div className="flex items-center gap-4 flex-wrap bg-gray-800/80 p-3 rounded-xl border border-gray-700">
+                              <img src={p.prototypeImageUrl} alt="Prototype mockup" className="w-36 max-h-48 object-cover rounded-lg border border-gray-600 shadow-md" />
+                              <div className="flex flex-col gap-2">
+                                <label className={`flex items-center space-x-1.5 bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold py-2 px-3.5 rounded-lg shadow-sm transition-all cursor-pointer ${busyId === p.id + '-prototype' ? 'opacity-50 pointer-events-none' : ''}`}>
+                                  {busyId === p.id + '-prototype' ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <ImageIcon className="w-3.5 h-3.5" />}
+                                  <span>Replace / Upload Image</span>
+                                  <input
+                                    type="file"
+                                    accept="image/*"
+                                    className="hidden"
+                                    onChange={e => handleAttachPrototype(p, e.target.files[0])}
+                                  />
+                                </label>
+                                <button
+                                  onClick={() => handleRemovePrototype(p)}
+                                  disabled={busyId === p.id + '-prototype'}
+                                  className="text-xs text-red-400 hover:text-red-300 hover:underline disabled:opacity-50 text-left font-medium"
+                                >
+                                  Remove Image
+                                </button>
+                              </div>
                             </div>
                           ) : (
-                            <label className={`flex items-center space-x-1.5 bg-gray-700 hover:bg-gray-600 text-white text-xs font-medium py-1.5 px-3 rounded-lg transition-all w-fit cursor-pointer ${busyId === p.id + '-prototype' ? 'opacity-50 pointer-events-none' : ''}`}>
+                            <label className={`flex items-center space-x-1.5 bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold py-2 px-4 rounded-xl shadow-md transition-all w-fit cursor-pointer ${busyId === p.id + '-prototype' ? 'opacity-50 pointer-events-none' : ''}`}>
                               {busyId === p.id + '-prototype' ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <ImageIcon className="w-3.5 h-3.5" />}
-                              <span>Attach image</span>
+                              <span>Attach / Upload Image</span>
                               <input
                                 type="file"
                                 accept="image/*"

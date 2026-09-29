@@ -281,21 +281,40 @@ const extractJson = (text) => {
 
 const sleep = (ms) => new Promise(resolve => setTimeout(resolve, ms));
 
-const withRetry = async (fn, retries = 3) => {
+const getGeminiClient = () => {
+  if (process.env.GEMINI_API_KEY) {
+    const { OpenAI } = require('openai');
+    return new OpenAI({ apiKey: process.env.GEMINI_API_KEY, baseURL: 'https://generativelanguage.googleapis.com/v1beta/openai/' });
+  }
+  return null;
+};
+
+const withRetry = async (fn, retries = 2) => {
   for (let attempt = 0; ; attempt++) {
     try {
       return await fn();
     } catch (error) {
       const is429 = error?.status === 429 || /429/.test(error?.message || '');
+      if (is429 && process.env.GEMINI_API_KEY) {
+        console.warn('[AI] Primary provider rate limited (429). Falling back to Gemini API...');
+        const fallbackOpenAI = getGeminiClient();
+        if (fallbackOpenAI) {
+          try {
+            return await fn(fallbackOpenAI);
+          } catch (fallbackErr) {
+            console.error('[AI] Fallback Gemini call failed:', fallbackErr.message);
+          }
+        }
+      }
       if (!is429 || attempt >= retries) throw error;
-      await sleep(2000 * Math.pow(2, attempt));
+      await sleep(1500 * Math.pow(2, attempt));
     }
   }
 };
 
 const suggestGaps = async (openai, { businessName, businessType, notes, research }) => {
-  const completion = await withRetry(() => openai.chat.completions.create({
-    model: AI_MODEL,
+  const completion = await withRetry((client = openai) => client.chat.completions.create({
+    model: client === openai ? AI_MODEL : 'gemini-2.5-flash',
     messages: [
       { role: 'system', content: 'You are a precise digital-marketing auditor. Return only valid JSON, no markdown fences.' },
       { role: 'user', content: suggestGapsPrompt({ businessName, businessType, notes, research }) },
@@ -321,8 +340,8 @@ Confidence should be High if the text gives clear, specific detail about the bus
 
 const generateIndustryResearch = async (openai, businessType) => {
   try {
-    const completion = await withRetry(() => openai.chat.completions.create({
-      model: AI_MODEL,
+    const completion = await withRetry((client = openai) => client.chat.completions.create({
+      model: client === openai ? AI_MODEL : 'gemini-2.5-flash',
       messages: [
         { role: 'system', content: 'You describe typical challenges, services, and business practices for an industry. Be concise and practical. Return only valid JSON, no markdown fences.' },
         { role: 'user', content: `For a ${businessType} business, describe: 1) What they typically do, 2) Common challenges they face, 3) Typical client/audience they serve. Return JSON: { "services": "...", "challenges": "...", "audience": "..." }` },
@@ -346,8 +365,8 @@ const researchProspect = async (openai, { website, businessType }) => {
     const scraped = await researchWebsite(website);
     if (scraped) {
       try {
-        const completion = await withRetry(() => openai.chat.completions.create({
-          model: AI_MODEL,
+        const completion = await withRetry((client = openai) => client.chat.completions.create({
+          model: client === openai ? AI_MODEL : 'gemini-2.5-flash',
           messages: [
             { role: 'system', content: 'You summarize raw scraped website text into a strictly factual brief. Return only valid JSON, no markdown fences.' },
             { role: 'user', content: researchSummaryPrompt(scraped.text) },
@@ -365,8 +384,8 @@ const researchProspect = async (openai, { website, businessType }) => {
 };
 
 const draftMessage = async (openai, { businessName, businessType, contactPerson, digitalGaps, recommendedService, notes, research }) => {
-  const completion = await withRetry(() => openai.chat.completions.create({
-    model: AI_MODEL,
+  const completion = await withRetry((client = openai) => client.chat.completions.create({
+    model: client === openai ? AI_MODEL : 'gemini-2.5-flash',
     messages: [
       { role: 'system', content: 'You write concise, human, non-salesy outreach messages. Return only the message text.' },
       { role: 'user', content: draftMessagePrompt({ businessName, businessType, contactPerson, digitalGaps, recommendedService, notes, research }) },
@@ -377,8 +396,8 @@ const draftMessage = async (openai, { businessName, businessType, contactPerson,
 };
 
 const draftEmail = async (openai, { businessName, businessType, contactPerson, digitalGaps, recommendedService, research, notes, mindGymAppPotential, mindGymAppReason, mindGymAppProduct, feelingsCourseAffiliateFit, feelingsCourseAffiliateReason }) => {
-  const completion = await withRetry(() => openai.chat.completions.create({
-    model: AI_MODEL,
+  const completion = await withRetry((client = openai) => client.chat.completions.create({
+    model: client === openai ? AI_MODEL : 'gemini-2.5-flash',
     messages: [
       { role: 'system', content: 'You write short, genuinely human cold outreach emails in the client local language — never templated, never salesy. Return only valid JSON, no markdown fences around the JSON itself; the body field must be plain text, no markdown formatting inside it either.' },
       { role: 'user', content: draftEmailPrompt({ businessName, businessType, contactPerson, digitalGaps, recommendedService, research, notes, mindGymAppPotential, mindGymAppReason, mindGymAppProduct, feelingsCourseAffiliateFit, feelingsCourseAffiliateReason }) },
@@ -390,8 +409,8 @@ const draftEmail = async (openai, { businessName, businessType, contactPerson, d
 };
 
 const draftFollowUpEmail = async (openai, { businessName, businessType, contactPerson, originalSubject, notes }) => {
-  const completion = await withRetry(() => openai.chat.completions.create({
-    model: AI_MODEL,
+  const completion = await withRetry((client = openai) => client.chat.completions.create({
+    model: client === openai ? AI_MODEL : 'gemini-2.5-flash',
     messages: [
       { role: 'system', content: 'You write short, genuinely human follow-up emails in the client local language — never templated, never salesy. Return only valid JSON, no markdown fences around the JSON itself; the body field must be plain text, no markdown formatting inside it either.' },
       { role: 'user', content: draftFollowUpPrompt({ businessName, businessType, contactPerson, originalSubject, notes }) },
@@ -403,8 +422,8 @@ const draftFollowUpEmail = async (openai, { businessName, businessType, contactP
 };
 
 const draftPromoEmail = async (openai, { businessName, businessType, contactPerson, notes }) => {
-  const completion = await withRetry(() => openai.chat.completions.create({
-    model: AI_MODEL,
+  const completion = await withRetry((client = openai) => client.chat.completions.create({
+    model: client === openai ? AI_MODEL : 'gemini-2.5-flash',
     messages: [
       { role: 'system', content: 'You write short, genuinely human emails sharing your own products/courses in the client local language — never templated, never salesy. Return only valid JSON, no markdown fences around the JSON itself; the body field must be plain text, no markdown formatting inside it either.' },
       { role: 'user', content: draftPromoPrompt({ businessName, businessType, contactPerson, notes }) },
@@ -446,8 +465,8 @@ Return ONLY the prompt text, nothing else.
 `;
 
 const generateImagePrompt = async (openai, { businessName, businessType, recommendedService, mindGymAppProduct, mindGymAppPotential, research, notes }) => {
-  const completion = await withRetry(() => openai.chat.completions.create({
-    model: AI_MODEL,
+  const completion = await withRetry((client = openai) => client.chat.completions.create({
+    model: client === openai ? AI_MODEL : 'gemini-2.5-flash',
     messages: [
       { role: 'system', content: 'You write concise, ready-to-use image generation prompts with local language UI text specs. Return only the prompt text.' },
       { role: 'user', content: imagePromptPrompt({ businessName, businessType, recommendedService, mindGymAppProduct, mindGymAppPotential, research, notes }) },

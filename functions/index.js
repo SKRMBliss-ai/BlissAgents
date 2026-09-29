@@ -4,7 +4,7 @@ const admin = require('firebase-admin');
 const express = require('express');
 const cors = require('cors');
 const Busboy = require('busboy');
-const { OpenAI } = require('openai');
+const crypto = require('crypto');
 
 if (!admin.apps.length) admin.initializeApp();
 
@@ -23,13 +23,13 @@ const API_SECRETS = [
 const DISCOVERY_SECRETS = ['GOOGLE_PLACES_API_KEY', 'GEMINI_API_KEY', 'GROQ_API_KEY'];
 const HAS_AI_KEY = process.env.GEMINI_API_KEY || process.env.GROQ_API_KEY;
 
-// Groq's free tier (Llama models) has much higher rate limits than Gemini's
-// free tier, so it's preferred when a GROQ_API_KEY secret is set — same
-// OpenAI-compatible client, just a different base URL/key. Falls back to
-// Gemini if no Groq key is configured.
-const getOpenAI = () => process.env.GROQ_API_KEY
-  ? new OpenAI({ apiKey: process.env.GROQ_API_KEY, baseURL: 'https://api.groq.com/openai/v1' })
-  : new OpenAI({ apiKey: process.env.GEMINI_API_KEY || 'not-set', baseURL: 'https://generativelanguage.googleapis.com/v1beta/openai/' });
+const getOpenAI = (forceGemini = false) => {
+  const { OpenAI } = require('openai');
+  if (!forceGemini && process.env.GROQ_API_KEY) {
+    return new OpenAI({ apiKey: process.env.GROQ_API_KEY, baseURL: 'https://api.groq.com/openai/v1' });
+  }
+  return new OpenAI({ apiKey: process.env.GEMINI_API_KEY || 'not-set', baseURL: 'https://generativelanguage.googleapis.com/v1beta/openai/' });
+};
 
 // Auto-drafts gap-suggestion + a full email for a freshly-found prospect, so it's
 // ready to review the moment it lands in the pipeline — no manual "Suggest Gaps"
@@ -92,16 +92,10 @@ const enrichProspect = async (openai, prospect) => {
         }
 
         if (fileBuffer) {
-          const ext = contentType === 'image/png' ? 'png' : 'jpg';
-          const filePath = `prototype-images/${prospect.id || 'new'}-${Date.now()}.${ext}`;
-          const bucket = admin.storage().bucket('bliss-agents-outreach.firebasestorage.app');
-          const bucketFile = bucket.file(filePath);
-          const token = crypto.randomUUID();
-          await bucketFile.save(fileBuffer, {
-            metadata: { contentType, metadata: { firebaseStorageDownloadTokens: token } },
-          });
-          prototypeImageUrl = `https://firebasestorage.googleapis.com/v0/b/${bucket.name}/o/${encodeURIComponent(filePath)}?alt=media&token=${token}`;
-          console.log(`[auto-mockup] Saved mockup for "${prospect.businessName}" → ${filePath}`);
+          // Store as base64 data URI directly in Firestore — no Firebase Storage needed.
+          const mimeForData = contentType || 'image/jpeg';
+          prototypeImageUrl = `data:${mimeForData};base64,${fileBuffer.toString('base64')}`;
+          console.log(`[auto-mockup] Saved mockup for "${prospect.businessName}" as base64 data URI (${fileBuffer.length} bytes)`);
         } else {
           console.warn(`[auto-mockup] All models returned blank images for "${prospect.businessName}" — skipping mockup`);
         }
@@ -179,25 +173,41 @@ app.post('/api/outreach/prospects/:id/research', async (req, res) => {
   const prospect = prospects.find(p => p.id === req.params.id);
   if (!prospect) return res.status(404).json({ error: 'Prospect not found' });
   try {
-    const openai = getOpenAI();
-    const research = await aiHelpers.researchProspect(openai, { website: prospect.website, businessType: prospect.businessType });
-    if (!research) return res.status(422).json({ error: 'Could not research this prospect' });
-
-    const gaps = await aiHelpers.suggestGaps(openai, {
-      businessName: prospect.businessName, businessType: prospect.businessType, notes: prospect.notes,
-      research: research.summary,
-    });
-    const draftArgs = {
-      businessName: prospect.businessName, businessType: prospect.businessType, contactPerson: prospect.contactPerson,
-      digitalGaps: gaps.digitalGaps, recommendedService: gaps.recommendedService, notes: prospect.notes,
-      research: research.summary,
-      mindGymAppPotential: gaps.mindGymAppPotential, mindGymAppReason: gaps.mindGymAppReason, mindGymAppProduct: gaps.mindGymAppProduct, feelingsCourseAffiliateFit: gaps.feelingsCourseAffiliateFit, feelingsCourseAffiliateReason: gaps.feelingsCourseAffiliateReason,
+    const doResearchAndDraft = async (useGemini = false) => {
+      const openai = getOpenAI(useGemini);
+      const research = await aiHelpers.researchProspect(openai, { website: prospect.website, businessType: prospect.businessType });
+      if (!research) throw new Error('Could not research this prospect');
+      const gaps = await aiHelpers.suggestGaps(openai, {
+        businessName: prospect.businessName, businessType: prospect.businessType, notes: prospect.notes,
+        research: research.summary,
+      });
+      const draftArgs = {
+        businessName: prospect.businessName, businessType: prospect.businessType, contactPerson: prospect.contactPerson,
+        digitalGaps: gaps.digitalGaps, recommendedService: gaps.recommendedService, notes: prospect.notes,
+        research: research.summary,
+        mindGymAppPotential: gaps.mindGymAppPotential, mindGymAppReason: gaps.mindGymAppReason, mindGymAppProduct: gaps.mindGymAppProduct, feelingsCourseAffiliateFit: gaps.feelingsCourseAffiliateFit, feelingsCourseAffiliateReason: gaps.feelingsCourseAffiliateReason,
+      };
+      const [email, whatsappMessage] = await Promise.all([
+        aiHelpers.draftEmail(openai, draftArgs),
+        aiHelpers.draftMessage(openai, draftArgs),
+      ]);
+      return { research, gaps, email, whatsappMessage };
     };
-    const [email, whatsappMessage] = await Promise.all([
-      aiHelpers.draftEmail(openai, draftArgs),
-      aiHelpers.draftMessage(openai, draftArgs),
-    ]);
 
+    let result;
+    try {
+      result = await doResearchAndDraft(false);
+    } catch (e) {
+      const is429 = e.status === 429 || (e.message && (e.message.includes('429') || e.message.includes('Rate limit')));
+      if (process.env.GEMINI_API_KEY && is429) {
+        console.warn('[research] Primary AI rate limited (429), falling back to Gemini API...');
+        result = await doResearchAndDraft(true);
+      } else {
+        throw e;
+      }
+    }
+
+    const { research, gaps, email, whatsappMessage } = result;
     const updated = await store.updateProspect(prospect.id, {
       research: research.summary,
       researchConfidence: research.confidence,
@@ -216,6 +226,48 @@ app.post('/api/outreach/prospects/:id/research', async (req, res) => {
     res.json(updated);
   } catch (error) {
     console.error('research error:', error);
+    res.status(500).json({ error: error.message });
+  }
+});
+
+app.post('/api/outreach/remake-all-mockups', async (req, res) => {
+  try {
+    const prospects = await store.loadProspects();
+    const crypto = require('crypto');
+    let count = 0;
+    for (const p of prospects) {
+      if (!p.businessName) continue;
+      const promptText = `Modern clean 2D mobile app UI screen design for "${p.businessName}", flat UI vector design, modern Figma user interface mockup, dark mode aesthetic with colorful cards, icons, clean typography, navigation bar, serene wellness app UI, high quality digital screen mockup, no physical phone device, no hands, no 3d background, no studio photo, flat 2D screenshot`;
+      const MIN_IMAGE_BYTES = 15000;
+      const seed = Math.floor(Math.random() * 99999);
+      const models = ['flux', 'turbo'];
+      let fileBuffer = null;
+      let contentType = 'image/jpeg';
+      for (const model of models) {
+        const genUrl = `https://image.pollinations.ai/prompt/${encodeURIComponent(promptText)}?width=768&height=1024&nologo=true&model=${model}&seed=${seed}&enhance=true`;
+        try {
+          const imgRes = await fetch(genUrl);
+          if (!imgRes.ok) continue;
+          const ct = imgRes.headers.get('content-type') || '';
+          if (!ct.startsWith('image/')) continue;
+          const buf = Buffer.from(await imgRes.arrayBuffer());
+          if (buf.length < MIN_IMAGE_BYTES) continue;
+          fileBuffer = buf;
+          contentType = ct.split(';')[0].trim() || 'image/jpeg';
+          break;
+        } catch (e) {}
+      }
+      if (fileBuffer) {
+        const mimeForData = contentType || 'image/jpeg';
+        // Store as base64 data URI directly in Firestore — no Firebase Storage needed.
+        const prototypeImageUrl = `data:${mimeForData};base64,${fileBuffer.toString('base64')}`;
+        await store.updateProspect(p.id, { prototypeImageUrl });
+        count++;
+      }
+    }
+    res.json({ message: `Successfully remade mockups for ${count} prospects`, count });
+  } catch (error) {
+    console.error('remake-all-mockups error:', error);
     res.status(500).json({ error: error.message });
   }
 });
@@ -380,15 +432,8 @@ app.post('/api/outreach/prospects/:id/prototype-image', async (req, res) => {
     const prospect = await store.getProspect(req.params.id);
     if (!prospect) return res.status(404).json({ error: 'Prospect not found' });
 
-    const ext = (file.originalname.split('.').pop() || 'png').toLowerCase().replace(/[^a-z0-9]/g, '') || 'png';
-    const filePath = `prototype-images/${req.params.id}-${Date.now()}.${ext}`;
-    const bucket = admin.storage().bucket('bliss-agents-outreach.firebasestorage.app');
-    const bucketFile = bucket.file(filePath);
-    const token = crypto.randomUUID();
-    await bucketFile.save(file.buffer, {
-      metadata: { contentType: file.mimetype, metadata: { firebaseStorageDownloadTokens: token } },
-    });
-    const url = `https://firebasestorage.googleapis.com/v0/b/${bucket.name}/o/${encodeURIComponent(filePath)}?alt=media&token=${token}`;
+    // Store as base64 data URI directly in Firestore — no Firebase Storage needed.
+    const url = `data:${file.mimetype};base64,${file.buffer.toString('base64')}`;
     const updated = await store.updateProspect(req.params.id, { prototypeImageUrl: url });
     res.json(updated);
   } catch (error) {
@@ -743,14 +788,16 @@ const sleep = (ms) => new Promise(resolve => setTimeout(resolve, ms));
 // Sends a small batch of already-approved emails, paced to look human (a few per
 // hour, capped per day) rather than firing the whole daily quota at once. Never
 // sends anything the user hasn't explicitly approved first.
-const sendApprovedBatch = async () => {
+const sendApprovedBatch = async ({ force = false } = {}) => {
   const settings = await store.loadSettings();
   const now = new Date();
-  const hourIST = Number(now.toLocaleString('en-US', { timeZone: 'Asia/Kolkata', hour: '2-digit', hour12: false }));
+  // Use Intl.DateTimeFormat to reliably get just the numeric hour in IST.
+  // toLocaleString returns a full datetime string, not a bare hour number.
+  const hourIST = Number(new Intl.DateTimeFormat('en-US', { timeZone: 'Asia/Kolkata', hour: 'numeric', hour12: false }).format(now));
   const todayIST = now.toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' });
 
-  if (hourIST < (settings.emailSendWindowStartHour ?? 9) || hourIST >= (settings.emailSendWindowEndHour ?? 20)) {
-    return { sent: 0, reason: 'outside sending window' };
+  if (!force && (hourIST < (settings.emailSendWindowStartHour ?? 9) || hourIST >= (settings.emailSendWindowEndHour ?? 20))) {
+    return { sent: 0, reason: `outside sending window (current IST hour: ${hourIST})` };
   }
 
   const emailsSentToday = settings.emailSendDate === todayIST ? (settings.emailsSentToday || 0) : 0;
@@ -786,6 +833,7 @@ const sendApprovedBatch = async () => {
     .slice(0, batchSize);
 
   let sentCount = 0;
+  const sendErrors = [];
   for (const { prospect, kind } of queue) {
     try {
       const trackingUrl = `https://bliss-agents-outreach.web.app/api/outreach/track-open/${prospect.id}`;
@@ -823,16 +871,23 @@ const sendApprovedBatch = async () => {
       await sleep(3000);
     } catch (error) {
       console.error(`[email queue] Failed to send to ${prospect.email}:`, error.message);
+      sendErrors.push({ email: prospect.email, error: error.message });
     }
   }
 
   await store.saveSettings({ ...settings, emailsSentToday: emailsSentToday + sentCount, emailSendDate: todayIST });
-  return { sent: sentCount, queueSize: queue.length };
+  const result = { sent: sentCount, queueSize: queue.length, hourIST };
+  if (sendErrors.length) result.errors = sendErrors;
+  if (sentCount === 0 && queue.length === 0) result.reason = 'queue is empty — no approved emails pending';
+  return result;
 };
 
 app.post('/api/outreach/send-approved-batch', async (req, res) => {
   try {
-    res.json(await sendApprovedBatch());
+    // force=true bypasses the IST time-window check — used by the UI's manual
+    // "Trigger Send Now" button so a user can send outside normal hours.
+    const force = req.body?.force === true || req.query?.force === 'true';
+    res.json(await sendApprovedBatch({ force }));
   } catch (error) {
     console.error('send-approved-batch error:', error);
     res.status(500).json({ error: error.message });
