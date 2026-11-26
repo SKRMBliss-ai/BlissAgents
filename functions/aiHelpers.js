@@ -222,7 +222,13 @@ Return ONLY a JSON object: { "subject": "...", "body": "..." }.
 `;
 const AI_MODEL = process.env.GROQ_API_KEY ? 'openai/gpt-oss-120b' : 'gemini-2.5-flash';
 
-const WHITE_LABEL_APP_TYPES = ['Wellness Business', 'Coaching Institute', 'Consultant', 'Laughter Yoga', 'Yoga Studio', 'Counsellor/Therapist'];
+const WHITE_LABEL_APP_TYPES = ['Wellness Business', 'Coaching Institute', 'Consultant', 'Laughter Yoga', 'Yoga Studio', 'Counsellor/Therapist', 'Meditation & Mindfulness YouTuber', 'Mental Health & Wellness Creator', 'Course Affiliate & Community'];
+const CREATOR_AND_AGENCY_TYPES = [
+  'Meditation & Mindfulness YouTuber',
+  'Mental Health & Wellness Creator',
+  'Creator / Influencer Agency',
+  'Course Affiliate & Community',
+];
 
 const whiteLabelAppsBlock = `
 The consultant also has two ready-made apps that can be rebranded (their own name/logo, customized content) for an individual coach/instructor/practitioner at low cost instead of building something from scratch:
@@ -395,12 +401,90 @@ const draftMessage = async (openai, { businessName, businessType, contactPerson,
   return completion.choices[0].message.content.trim();
 };
 
+const draftCreatorOrAgencyPrompt = ({ businessName, businessType, contactPerson, digitalGaps, recommendedService, research }) => {
+  if (businessType === 'Creator / Influencer Agency') {
+    return `
+You are writing a partnership enquiry email from Shruti & Smriti (Twin Souls) — digital product creators and software developers with 20+ years of tech and product experience.
+We are looking for an experienced growth / influencer marketing agency to help scale our YouTube channel and structured online courses around mindfulness, emotional wellbeing, presence, and practical spirituality (inspired by The Power of Now and Michael Singer).
+
+Recipient Agency: ${businessName}
+Contact person: ${contactPerson || 'Team'}
+Agency Context / Research: ${research || 'Influencer and YouTube marketing agency'}
+
+Key Requirements:
+- Sender intro: We are Shruti & Smriti (Twin Souls), digital product creators and software developers with 20+ years of tech and product experience.
+- Links must be embedded markdown links with bold labels:
+  🌟 **About Us (Twin Souls)**: [skrmblissai.in/twinsouls](https://www.skrmblissai.in/twinsouls)
+  🎬 **YouTube Channel**: [@SoulfulIntelligenceStudio](https://www.youtube.com/@SoulfulIntelligenceStudio?sub_confirmation=1)
+  📱 **MindGym App**: [skrmblissai.in/mindgym](https://www.skrmblissai.in/mindgym)
+  ✨ **Feelings & Emotion Course**: [skrmblissai.in/feelingsandemotioncourse](https://www.skrmblissai.in/feelingsandemotioncourse)
+- Bullet points must be bolded with clean spacing:
+  • **Targeted YouTube Audience Acquisition & Video Promotion**
+  • **Course Marketing & Student Enrolment Funnels**
+  • **Creator Partnerships & Cross-Promotions**
+  • **Performance & Affiliate Models** (we offer 30% to 40% revenue share per enrolment)
+- Ask how their agency typically works with creators and what engagement models or packages they offer.
+- Warm, direct, executive tone.
+- Sign off:
+  Warm regards,
+  Shruti & Smriti (Twin Souls)
+  SKRM Bliss AI
+  🌐 **Portfolio**: [skrmblissai.in/twinsouls](https://www.skrmblissai.in/twinsouls)
+  💬 **WhatsApp**: [+91 82175 81238](https://wa.me/918217581238)
+
+Return ONLY a JSON object: { "subject": "...", "body": "..." }.
+`;
+  }
+
+  return `
+You are writing a creator collaboration outreach email from Shruti & Smriti (Twin Souls) — digital product creators and software developers with 20+ years of tech experience, currently building a YouTube channel and online courses around presence, emotional wellbeing, self-awareness, and conscious living (inspired by The Power of Now, Michael Singer, and practical spirituality).
+
+Recipient: ${businessName} (${businessType})
+Contact Person: ${contactPerson || 'there'}
+Specific Context / Notes: ${(digitalGaps || []).join(', ') || ''}
+${researchBlock(research)}
+
+Structure and Formatting Rules:
+1. Salutation: "Hi [FirstName]," if a real name exists, otherwise "Hi there,".
+2. Sender intro: We are Shruti & Smriti (Twin Souls), digital product creators and software developers with 20+ years of tech and product experience.
+3. Embedded Links (MANDATORY: use bold label + embedded markdown link):
+   🌟 **About Us (Twin Souls)**: [skrmblissai.in/twinsouls](https://www.skrmblissai.in/twinsouls)
+   🎬 **YouTube Channel**: [@SoulfulIntelligenceStudio](https://www.youtube.com/@SoulfulIntelligenceStudio?sub_confirmation=1)
+   📱 **MindGym Daily Practice App**: [skrmblissai.in/mindgym](https://www.skrmblissai.in/mindgym)
+   ✨ **Feelings & Emotion Course**: [skrmblissai.in/feelingsandemotioncourse](https://www.skrmblissai.in/feelingsandemotioncourse)
+
+4. Collaboration Options (MANDATORY: each numbered point MUST have a bold header followed by a blank line or clean spacing):
+   **1. 💰 30% to 40% Affiliate Revenue-Share:**
+   We offer a 30%–40% commission on every course enrolment from your community. We take care of all platform infrastructure, student onboarding, and delivery.
+
+   **2. 🎙️ Co-Created Video / Podcast Conversation:**
+   A collaborative video or conversation on Witness Consciousness (Sakshi Bhav) and breaking reactive emotional patterns — an evergreen topic your viewers would love.
+
+   **3. 📢 Sponsored Feature / Shoutout:**
+   If you take on sponsored integrations or shoutouts, we’d be glad to discuss your rates.
+
+5. Sign off:
+   Warm regards,
+   Shruti & Smriti
+   Twin Souls | SKRM Bliss AI
+   🌐 **Portfolio**: [skrmblissai.in/twinsouls](https://www.skrmblissai.in/twinsouls)
+   💬 **WhatsApp**: [+91 82175 81238](https://wa.me/918217581238)
+
+Return ONLY a JSON object: { "subject": "...", "body": "..." }.
+`;
+};
+
 const draftEmail = async (openai, { businessName, businessType, contactPerson, digitalGaps, recommendedService, research, notes, mindGymAppPotential, mindGymAppReason, mindGymAppProduct, feelingsCourseAffiliateFit, feelingsCourseAffiliateReason }) => {
+  const isCreatorOrAgency = CREATOR_AND_AGENCY_TYPES.includes(businessType);
+  const promptContent = isCreatorOrAgency
+    ? draftCreatorOrAgencyPrompt({ businessName, businessType, contactPerson, digitalGaps, recommendedService, research })
+    : draftEmailPrompt({ businessName, businessType, contactPerson, digitalGaps, recommendedService, research, notes, mindGymAppPotential, mindGymAppReason, mindGymAppProduct, feelingsCourseAffiliateFit, feelingsCourseAffiliateReason });
+
   const completion = await withRetry((client = openai) => client.chat.completions.create({
     model: client === openai ? AI_MODEL : 'gemini-2.5-flash',
     messages: [
       { role: 'system', content: 'You write short, genuinely human cold outreach emails in the client local language — never templated, never salesy. Return only valid JSON, no markdown fences around the JSON itself; the body field must be plain text, no markdown formatting inside it either.' },
-      { role: 'user', content: draftEmailPrompt({ businessName, businessType, contactPerson, digitalGaps, recommendedService, research, notes, mindGymAppPotential, mindGymAppReason, mindGymAppProduct, feelingsCourseAffiliateFit, feelingsCourseAffiliateReason }) },
+      { role: 'user', content: promptContent },
     ],
     temperature: 0.8,
   }));
@@ -434,7 +518,21 @@ const draftPromoEmail = async (openai, { businessName, businessType, contactPers
   return { ...result, body: result.body + emailFooter() };
 };
 
-const imagePromptPrompt = ({ businessName, businessType, recommendedService, mindGymAppProduct, mindGymAppPotential, research, notes }) => `
+const imagePromptPrompt = ({ businessName, businessType, recommendedService, mindGymAppProduct, mindGymAppPotential, research, notes }) => {
+  const isCreatorOrAgency = ['Meditation & Mindfulness YouTuber', 'Mental Health & Wellness Creator', 'Creator / Influencer Agency', 'Course Affiliate & Community'].includes(businessType);
+  if (isCreatorOrAgency) {
+    return `Write a concise, ready-to-use image generation prompt (for DALL-E 3 / Midjourney / ChatGPT) to create a luxury 16:9 marketing collaboration flyer and partner overview card for ${businessName} (${businessType}).
+The flyer must visually showcase:
+1. Top emblem: 'Soulful Intelligence Studio - Creator Collaboration & Partnership'
+2. Three horizontal cards:
+   - 'YouTube Co-Creation & Conversation' (Witness Consciousness, Presence, Emotional Patterns)
+   - 'MindGym Daily Practice App' (Serene meditation exercises, mind training)
+   - '30%-40% Course Affiliate Revenue Share' (Feelings & Emotion Course)
+3. Footer banner: 'Twin Souls: Shruti & Smriti · www.skrmblissai.in/twinsouls · WhatsApp: +91 82175 81238'
+Visual style: 16:9 widescreen landscape, deep obsidian dark slate background, warm 24k metallic gold borders, soft golden bokeh glow, clean typography, luxury spiritual and executive aesthetic, no people.
+Return ONLY the prompt text, nothing else.`;
+  }
+  return `
 You are helping create a visual mockup prompt for an AI image generator (ChatGPT / DALL-E 3 / Midjourney).
 
 The mockup is a one-off visual of a digital product idea being pitched to a business via cold email — something like a phone screen showing a branded app, or a website hero section — to help them picture what's being suggested. It will be attached to the email as an optional teaser image.
@@ -463,6 +561,7 @@ Write ONE ready-to-use image generation prompt (2-4 sentences, plain English ins
 
 Return ONLY the prompt text, nothing else.
 `;
+};
 
 const generateImagePrompt = async (openai, { businessName, businessType, recommendedService, mindGymAppProduct, mindGymAppPotential, research, notes }) => {
   const completion = await withRetry((client = openai) => client.chat.completions.create({

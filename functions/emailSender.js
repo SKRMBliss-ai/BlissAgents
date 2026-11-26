@@ -2,41 +2,90 @@ const nodemailer = require('nodemailer');
 
 // Minimal markdown -> HTML: **bold**, [text](url), and paragraph breaks.
 // Good enough for the simple emails this agent drafts; not a general markdown parser.
+const formatMarkdownLinksAndBold = (markdown) => {
+  if (!markdown) return '';
+  let text = markdown.replace(/\r\n/g, '\n');
+
+  // Fix broken wrapped URLs across newlines ONLY if line ended with url boundary (? or & or = or /)
+  text = text.replace(/(https?:\/\/[^\s\n]+[?&=/])\n\s*([a-zA-Z0-9_=&?-]+)/g, '$1$2');
+
+  // Ensure Course: on same line as URL if split across lines
+  text = text.replace(/((?:Feelings & Emotion Course|Feelings & Emotions Course|Emotion Course):\s*)\n\s*(https?:\/\/)/gi, '$1$2');
+
+  // Replace links with proper bold titles & embedded markdown links
+  text = text
+    .replace(/(?:🌟\s*)?(?:About Us\s*\(Twin Souls\)|Twin Souls Portfolio|About Us):\s*https?:\/\/[^\s\n]+/gi,
+      '🌟 **About Us (Twin Souls)**: [skrmblissai.in/twinsouls](https://www.skrmblissai.in/twinsouls)')
+    .replace(/(?:🎬\s*)?(?:YouTube Channel|YouTube|Our YouTube Channel|Channel):\s*https?:\/\/[^\s\n]+/gi,
+      '🎬 **YouTube Channel**: [@SoulfulIntelligenceStudio](https://www.youtube.com/@SoulfulIntelligenceStudio?sub_confirmation=1)')
+    .replace(/(?:📱\s*)?(?:MindGym Daily Practice App|MindGym App|MindGym):\s*https?:\/\/[^\s\n]+/gi,
+      '📱 **MindGym Daily Practice App**: [skrmblissai.in/mindgym](https://www.skrmblissai.in/mindgym)')
+    .replace(/(?:✨\s*)?(?:Feelings & Emotion Course|Feelings & Emotions Course|Emotion Course):\s*https?:\/\/[^\s\n]+/gi,
+      '✨ **Feelings & Emotion Course**: [skrmblissai.in/feelingsandemotioncourse](https://www.skrmblissai.in/feelingsandemotioncourse)')
+    .replace(/(?:🌐\s*)?(?:Portfolio):\s*https?:\/\/[^\s\n]+/gi,
+      '🌐 **Portfolio**: [skrmblissai.in/twinsouls](https://www.skrmblissai.in/twinsouls)')
+    .replace(/(?:💬\s*)?(?:WhatsApp):\s*(?:https?:\/\/wa\.me\/\d+|\+91[0-9\s-]+|[0-9]{10})/gi,
+      '💬 **WhatsApp**: [+91 82175 81238](https://wa.me/918217581238)');
+
+  // Bold numbered headers and ensure preceding blank line
+  text = text.replace(/([^\n])\s*\n\s*(\d+\.\s*(?:[^\w\s]+\s*)?[^:\n]+:)/g, '$1\n\n$2');
+  text = text.replace(/^([ \t]*\d+\.\s*(?:[^\w\s]+\s*)?[^:\n]+:)/gm, (match) => {
+    const trimmed = match.trim();
+    if (trimmed.startsWith('**') && trimmed.endsWith('**')) return match;
+    return `**${trimmed}**`;
+  });
+  text = text.replace(/([^\n])\n\s*(\*{2}\d+\.)/g, '$1\n\n$2');
+
+  // Catch any remaining standalone raw URLs not yet inside markdown links [text](url)
+  text = text.replace(/(?<!\[[^\]]*)(?<!\()(https?:\/\/[^\s<)]+)/g, (url) => {
+    let label = url.replace(/^https?:\/\/(www\.)?/, '').replace(/\/$/, '');
+    if (label.includes('youtube.com/@')) {
+      label = '@' + label.split('@')[1].split('?')[0];
+    } else if (label.length > 35) {
+      label = label.slice(0, 32) + '...';
+    }
+    return `[${label}](${url})`;
+  });
+
+  return text;
+};
+
 const markdownToHtml = (markdown, prototypeImageUrl = null) => {
   if (!markdown) return '';
 
-  // Brand name auto-link: if AI wrote the name as plain text (not already wrapped
-  // in [text](url)), insert the markdown link format so the name is always clickable.
-  // Lookbehind (?<!\[) prevents double-wrapping if the AI did use [text](url) correctly.
-  const withBrandMarkup = markdown
-    .replace(/(?<!\[)Soulful Intelligence Studio(?!\])/gi,
-      '[Soulful Intelligence Studio](https://www.youtube.com/@SoulfulIntelligenceStudio?sub_confirmation=1)')
-    .replace(/(?<!\[)Soulful Intelligence(?!\])(?! Studio)/gi,
-      '[Soulful Intelligence](https://www.youtube.com/@SoulfulIntelligenceStudio?sub_confirmation=1)')
-    .replace(/(?<!\[)MindGym(?!\])/gi,
-      '[MindGym](https://www.skrmblissai.in/mindgym)')
-    .replace(/(?<!\[)Mind Gym(?!\])/gi,
-      '[Mind Gym](https://www.skrmblissai.in/mindgym)');
+  const formatted = formatMarkdownLinksAndBold(markdown);
 
-  const escaped = withBrandMarkup
+  const escaped = formatted
     .replace(/&/g, '&amp;')
     .replace(/</g, '&lt;')
     .replace(/>/g, '&gt;');
 
-  const withLinks = escaped.replace(/\[([^\]]+)\]\(([^)]+)\)/g, '<a href="$2" style="color:#c1793a;text-decoration:underline;">$1</a>');
-  const withBold = withLinks.replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>');
+  const withLinks = escaped.replace(/\[([^\]]+)\]\(([^)]+)\)/g, '<a href="$2" target="_blank" style="color:#c1793a;font-weight:600;text-decoration:underline;">$1</a>');
+  const withBold = withLinks.replace(/\*\*([^*]+)\*\*/g, '<strong style="color:#1a1612;font-weight:700;">$1</strong>');
 
   const blocks = withBold
     .split(/\n\s*\n/)
     .map(block => {
-      const lines = block.split('\n').filter(Boolean);
+      const trimmed = block.trim();
+      if (!trimmed) return '';
+      const lines = trimmed.split('\n').filter(Boolean);
+
+      // Check if this block is a numbered item like "1. 💰 ..."
+      const isNumberedItem = /^\s*<strong[^>]*>\s*\d+\./i.test(lines[0]);
+      if (isNumberedItem) {
+        const header = lines[0];
+        const bodyLines = lines.slice(1).join('<br>');
+        return `<div style="margin:0 0 16px 0;line-height:1.75;font-size:15px;color:#2B2620;"><span style="display:block;margin-bottom:4px;font-size:15.5px;">${header}</span>${bodyLines ? `<span>${bodyLines}</span>` : ''}</div>`;
+      }
+
       const isList = lines.every(l => l.trim().startsWith('- ') || l.trim().startsWith('• '));
       if (isList) {
-        const items = lines.map(l => `<li>${l.trim().replace(/^[-•]\s*/, '')}</li>`).join('');
-        return `<ul>${items}</ul>`;
+        const items = lines.map(l => `<li style="margin-bottom:8px;">${l.trim().replace(/^[-•]\s*/, '')}</li>`).join('');
+        return `<ul style="margin:0 0 16px 0;padding-left:22px;line-height:1.75;color:#2B2620;">${items}</ul>`;
       }
-      return `<p>${block.replace(/\n/g, '<br>')}</p>`;
-    });
+      return `<p style="margin:0 0 16px 0;line-height:1.75;font-size:15px;color:#2B2620;">${trimmed.replace(/\n/g, '<br>')}</p>`;
+    })
+    .filter(Boolean);
 
   if (prototypeImageUrl) {
     const imgHtml = prototypeImageBlock(prototypeImageUrl);
@@ -54,7 +103,7 @@ const markdownToHtml = (markdown, prototypeImageUrl = null) => {
   }
 
   const paragraphs = blocks.join('\n');
-  return `<div style="font-family: Arial, sans-serif; font-size: 15px; line-height: 1.6; color: #222;">${paragraphs}</div>`;
+  return `<div style="font-family: Arial, Helvetica, sans-serif; font-size: 15px; line-height: 1.75; color: #2B2620;">${paragraphs}</div>`;
 };
 
 // Matches the branded template used across our other apps (Mind Gym, etc.) —
@@ -112,7 +161,7 @@ const qrCodesBanner = () => `
 // so most emails render with no gap here at all.
 const prototypeImageBlock = (url) => url ? `
     <div style="margin:20px 0;text-align:center;">
-      <img src="${url}" alt="A look at what we had in mind" width="340" style="display:block;width:100%;max-width:340px;height:auto;margin:0 auto;border-radius:12px;border:1px solid #e3d2b3;box-shadow:0 4px 16px rgba(0,0,0,0.06);" />
+      <img src="${url}" alt="A look at what we had in mind" width="340" style="display:block;width:100%;max-width:500px;height:auto;margin:0 auto;border-radius:12px;border:1px solid #e3d2b3;box-shadow:0 4px 16px rgba(0,0,0,0.06);" />
     </div>` : '';
 
 const wrapInBrandedTemplate = (bodyHtml) => `
@@ -152,6 +201,7 @@ const getTransporter = () => nodemailer.createTransport({
     user: (process.env.EMAIL_USER || '').trim(),
     pass: (process.env.EMAIL_PASS || '').trim(),
   },
+  tls: { rejectUnauthorized: false },
 });
 
 const sendEmail = async ({ to, subject, body, fromName, trackingUrl, prototypeImageUrl }) => {
@@ -169,7 +219,7 @@ const sendEmail = async ({ to, subject, body, fromName, trackingUrl, prototypeIm
     bcc: 'smriti.duggal@gmail.com',
     subject,
     html,
-    text: body,
+    text: formatMarkdownLinksAndBold(body),
   };
 
   if (prototypeImageUrl && typeof prototypeImageUrl === 'string' && prototypeImageUrl.trim()) {
@@ -201,5 +251,5 @@ const TRACKING_PIXEL_GIF = Buffer.from('R0lGODlhAQABAIAAAAAAAP///ywAAAAAAQABAAAC
 const trackingPixelTag = (trackingUrl) =>
   `<img src="${trackingUrl}" width="1" height="1" style="display:none" alt="" />`;
 
-module.exports = { sendEmail, markdownToHtml, wrapInBrandedTemplate, TRACKING_PIXEL_GIF, trackingPixelTag };
+module.exports = { formatMarkdownLinksAndBold, sendEmail, markdownToHtml, wrapInBrandedTemplate, TRACKING_PIXEL_GIF, trackingPixelTag };
 

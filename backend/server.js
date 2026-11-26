@@ -1,3 +1,4 @@
+require('dotenv').config();
 const express = require('express');
 const http = require('http');
 const { Server } = require('socket.io');
@@ -25,6 +26,9 @@ const io = new Server(server, {
 
 app.use(cors());
 app.use(express.json());
+// Must come before every route: it refuses requests that are not signed in.
+require('../functions/auth').registerAuth(app);
+require('../functions/trackerRoutes').registerTracker(app, require('./trackerStore'));
 
 // Setup storage for image uploads
 const storage = multer.diskStorage({
@@ -39,7 +43,6 @@ const storage = multer.diskStorage({
 });
 const upload = multer({ storage: storage });
 
-require('dotenv').config();
 const { OpenAI } = require('openai');
 
 // Groq's free tier (Llama models) has much higher rate limits than Gemini's
@@ -418,6 +421,55 @@ app.put('/api/outreach/prospects/:id', (req, res) => {
   res.json(prospects[idx]);
 });
 
+
+// Scrapes the prospect's website (/contact, /about, homepage) for an email address
+app.post('/api/outreach/prospects/:id/find-email', async (req, res) => {
+  try {
+    const prospects = outreachAgent.loadProspects();
+    const prospect = prospects.find(p => p.id === req.params.id);
+    if (!prospect) return res.status(404).json({ error: 'Prospect not found' });
+    if (!prospect.website) {
+      return res.status(400).json({ error: 'No website URL available to search for email' });
+    }
+    const foundEmail = await emailScraper.scrapeEmailFromWebsite(prospect.website);
+    if (foundEmail) {
+      prospect.email = foundEmail;
+      outreachAgent.saveProspects(prospects);
+      return res.json({ success: true, email: foundEmail, message: `Found email: ${foundEmail}`, prospect });
+    } else {
+      return res.json({ success: false, message: 'No public email found on website pages.' });
+    }
+  } catch (error) {
+    console.error('find-email error:', error);
+    res.status(500).json({ error: error.message });
+  }
+});
+
+// Auto-scrapes missing emails for parked prospects with websites in batches
+app.post('/api/outreach/auto-find-emails', async (req, res) => {
+  try {
+    const prospects = outreachAgent.loadProspects();
+    const missing = prospects.filter(p => !p.email && p.website);
+    let foundCount = 0;
+    for (const p of missing.slice(0, 30)) {
+      try {
+        const email = await emailScraper.scrapeEmailFromWebsite(p.website);
+        if (email) {
+          p.email = email;
+          foundCount++;
+        }
+      } catch (err) {}
+    }
+    if (foundCount > 0) {
+      outreachAgent.saveProspects(prospects);
+    }
+    res.json({ checked: Math.min(30, missing.length), found: foundCount });
+  } catch (error) {
+    console.error('auto-find-emails error:', error);
+    res.status(500).json({ error: error.message });
+  }
+});
+
 app.delete('/api/outreach/prospects/:id', (req, res) => {
   const prospects = outreachAgent.loadProspects();
   const deleted = prospects.find(p => p.id === req.params.id);
@@ -571,7 +623,7 @@ app.post('/api/outreach/send-email', async (req, res) => {
     // Points at the deployed function even for locally-sent emails, since a
     // recipient's mail client can't reach localhost to load the pixel.
     const trackingUrl = `https://bliss-agents-outreach.web.app/api/outreach/track-open/${prospectId}`;
-    await emailSender.sendEmail({ to: prospect.email, subject, body, fromName: 'Shruti | SKRM Bliss AI', trackingUrl, prototypeImageUrl: prospect.prototypeImageUrl });
+    await emailSender.sendEmail({ to: prospect.email, subject, body, fromName: 'Shruti & Smriti | SKRM Bliss AI', trackingUrl, prototypeImageUrl: prospect.prototypeImageUrl });
 
     const today = new Date().toISOString().slice(0, 10);
     const followUpDate = new Date();
@@ -643,12 +695,15 @@ app.post('/api/outreach/draft-missing', async (req, res) => {
   }
   try {
     const prospects = outreachAgent.loadProspects();
-    const missing = prospects.filter(p => !p.draftEmailBody);
+    const limit = Number(req.body?.limit || 15);
+    const missing = prospects.filter(p => !p.draftEmailBody).slice(0, limit);
+    if (!missing.length) return res.json({ updated: 0, remaining: 0 });
     const enriched = await enrichProspectsConcurrently(missing);
     const byId = new Map(enriched.map(p => [p.id, p]));
     const updated = prospects.map(p => byId.get(p.id) || p);
     outreachAgent.saveProspects(updated);
-    res.json({ updated: enriched.length });
+    const remaining = prospects.filter(p => !p.draftEmailBody).length;
+    res.json({ updated: enriched.length, remaining });
   } catch (error) {
     console.error('draft-missing error:', error);
     res.status(500).json({ error: error.message });
@@ -971,7 +1026,7 @@ const sendApprovedBatch = async ({ force = false } = {}) => {
       const subject = kind === 'initial' ? prospect.draftEmailSubject : kind === 'followup' ? prospect.followUpEmailSubject : prospect.promoEmailSubject;
       const body = kind === 'initial' ? prospect.draftEmailBody : kind === 'followup' ? prospect.followUpEmailBody : prospect.promoEmailBody;
       const prototypeImageUrl = kind === 'initial' ? prospect.prototypeImageUrl : undefined;
-      await emailSender.sendEmail({ to: prospect.email, subject, body, fromName: 'Shruti | SKRM Bliss AI', trackingUrl, prototypeImageUrl });
+      await emailSender.sendEmail({ to: prospect.email, subject, body, fromName: 'Shruti & Smriti | SKRM Bliss AI', trackingUrl, prototypeImageUrl });
 
       if (kind === 'initial') {
         const followUpDate = new Date();
@@ -1023,16 +1078,20 @@ app.post('/api/outreach/send-approved-batch', async (req, res) => {
   }
 });
 
-// Runs hourly, only while this server process is running (unlike the deployed
-// Cloud Scheduler version which runs regardless).
-cron.schedule('0 * * * *', async () => {
-  try {
-    const result = await sendApprovedBatch();
-    console.log(`[email queue] Sent ${result.sent} email(s).`, result.reason || '');
-  } catch (error) {
-    console.error('[email queue] Failed:', error.message);
-  }
-});
+// Runs every 2 hours (09:00, 11:00, 13:00, 15:00, 17:00, 19:00 IST)
+// Disabled by default when running locally to avoid double-sending with Cloud Scheduler.
+if (process.env.ENABLE_LOCAL_EMAIL_CRON === 'true') {
+  cron.schedule('0 9,11,13,15,17,19 * * *', async () => {
+    try {
+      const result = await sendApprovedBatch();
+      console.log(`[email queue] Sent ${result.sent} email(s).`, result.reason || '');
+    } catch (error) {
+      console.error('[email queue] Failed:', error.message);
+    }
+  }, { timezone: 'Asia/Kolkata' });
+} else {
+  console.log('[email queue] Local cron disabled by default to prevent collision with Cloud Scheduler. Set ENABLE_LOCAL_EMAIL_CRON=true to enable.');
+}
 
 const PORT = 3001;
 server.listen(PORT, () => {

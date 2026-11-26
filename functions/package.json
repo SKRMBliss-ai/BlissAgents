@@ -2,7 +2,7 @@
   "name": "functions",
   "description": "BlissAgents Outreach Agent - Firebase Functions backend",
   "engines": {
-    "node": "20"
+    "node": "22"
   },
   "main": "index.js",
   "scripts": {

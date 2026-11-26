@@ -142,6 +142,9 @@ const enrichProspectsConcurrently = async (openai, prospects, concurrency = 5) =
 const app = express();
 app.use(cors({ origin: true }));
 app.use(express.json());
+// Must come before every route: it refuses requests that are not signed in.
+require('./auth').registerAuth(app);
+require('./trackerRoutes').registerTracker(app, require('./trackerStore'));
 
 app.get('/api/outreach/prospects', async (req, res) => {
   res.json(await store.loadProspects());
@@ -165,6 +168,48 @@ app.put('/api/outreach/prospects/:id', async (req, res) => {
 app.delete('/api/outreach/prospects/:id', async (req, res) => {
   await store.deleteProspect(req.params.id);
   res.json({ message: 'Deleted' });
+});
+
+
+app.post('/api/outreach/prospects/:id/find-email', async (req, res) => {
+  try {
+    const prospect = await store.getProspect(req.params.id);
+    if (!prospect) return res.status(404).json({ error: 'Prospect not found' });
+    if (!prospect.website) {
+      return res.status(400).json({ error: 'No website URL available to search for email' });
+    }
+    const foundEmail = await emailScraper.scrapeEmailFromWebsite(prospect.website);
+    if (foundEmail) {
+      const updated = await store.updateProspect(req.params.id, { email: foundEmail });
+      return res.json({ success: true, email: foundEmail, message: `Found email: ${foundEmail}`, prospect: updated });
+    } else {
+      return res.json({ success: false, message: 'No public email found on website pages.' });
+    }
+  } catch (error) {
+    console.error('find-email error:', error);
+    res.status(500).json({ error: error.message });
+  }
+});
+
+app.post('/api/outreach/auto-find-emails', async (req, res) => {
+  try {
+    const prospects = await store.loadProspects();
+    const missing = prospects.filter(p => !p.email && p.website);
+    let foundCount = 0;
+    for (const p of missing.slice(0, 25)) {
+      try {
+        const email = await emailScraper.scrapeEmailFromWebsite(p.website);
+        if (email) {
+          await store.updateProspect(p.id, { email });
+          foundCount++;
+        }
+      } catch (err) {}
+    }
+    res.json({ checked: Math.min(25, missing.length), found: foundCount });
+  } catch (error) {
+    console.error('auto-find-emails error:', error);
+    res.status(500).json({ error: error.message });
+  }
 });
 
 app.post('/api/outreach/prospects/:id/research', async (req, res) => {
@@ -354,7 +399,7 @@ app.post('/api/outreach/send-email', async (req, res) => {
     if (!prospect.email) return res.status(400).json({ error: 'Prospect has no email address' });
 
     const trackingUrl = `https://bliss-agents-outreach.web.app/api/outreach/track-open/${prospectId}`;
-    await emailSender.sendEmail({ to: prospect.email, subject, body, fromName: 'Shruti | SKRM Bliss AI', trackingUrl, prototypeImageUrl: prospect.prototypeImageUrl });
+    await emailSender.sendEmail({ to: prospect.email, subject, body, fromName: 'Shruti & Smriti | SKRM Bliss AI', trackingUrl, prototypeImageUrl: prospect.prototypeImageUrl });
 
     const today = new Date().toISOString().slice(0, 10);
     const followUpDate = new Date();
@@ -494,13 +539,16 @@ app.post('/api/outreach/draft-missing', async (req, res) => {
   if (!HAS_AI_KEY) return res.status(500).json({ error: 'No AI API key configured (set GEMINI_API_KEY or GROQ_API_KEY secret)' });
   try {
     const prospects = await store.loadProspects();
-    const missing = prospects.filter(p => !p.draftEmailBody);
+    const limit = Number(req.body?.limit || 15);
+    const missing = prospects.filter(p => !p.draftEmailBody).slice(0, limit);
+    if (!missing.length) return res.json({ updated: 0, remaining: 0 });
     const enriched = await enrichProspectsConcurrently(getOpenAI(), missing);
     for (const p of enriched) {
       const { id, ...patch } = p;
       await store.updateProspect(id, patch);
     }
-    res.json({ updated: enriched.length });
+    const remaining = (await store.loadProspects()).filter(p => !p.draftEmailBody).length;
+    res.json({ updated: enriched.length, remaining });
   } catch (error) {
     console.error('draft-missing error:', error);
     res.status(500).json({ error: error.message });
@@ -840,7 +888,7 @@ const sendApprovedBatch = async ({ force = false } = {}) => {
       const subject = kind === 'initial' ? prospect.draftEmailSubject : kind === 'followup' ? prospect.followUpEmailSubject : prospect.promoEmailSubject;
       const body = kind === 'initial' ? prospect.draftEmailBody : kind === 'followup' ? prospect.followUpEmailBody : prospect.promoEmailBody;
       const prototypeImageUrl = prospect.prototypeImageUrl;
-      await emailSender.sendEmail({ to: prospect.email, subject, body, fromName: 'Shruti | SKRM Bliss AI', trackingUrl, prototypeImageUrl });
+      await emailSender.sendEmail({ to: prospect.email, subject, body, fromName: 'Shruti & Smriti | SKRM Bliss AI', trackingUrl, prototypeImageUrl });
 
       if (kind === 'initial') {
         const followUpDate = new Date();
@@ -895,7 +943,7 @@ app.post('/api/outreach/send-approved-batch', async (req, res) => {
 });
 
 exports.sendApprovedEmailBatch = onSchedule(
-  { schedule: 'every 1 hours', secrets: ['EMAIL_USER', 'EMAIL_PASS'] },
+  { schedule: '0 9,11,13,15,17,19 * * *', timeZone: 'Asia/Kolkata', secrets: ['EMAIL_USER', 'EMAIL_PASS'] },
   async () => {
     try {
       const result = await sendApprovedBatch();

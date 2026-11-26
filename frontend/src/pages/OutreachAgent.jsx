@@ -20,10 +20,23 @@ const STATUSES = ['New', 'Contacted', 'No Response', 'Interested', 'Meeting Book
 // — this only renames the label shown in the dropdown to match the "Not
 // contacted" wording used elsewhere in the UI.
 const STATUS_LABELS = { New: 'Not contacted' };
+const CREATOR_TYPES = [
+  'Meditation & Mindfulness YouTuber',
+  'Mental Health & Wellness Creator',
+  'Creator / Influencer Agency',
+  'Course Affiliate & Community',
+];
+const isCreatorProspect = (p) => CREATOR_TYPES.includes(p.businessType);
+
 const BUSINESS_TYPES = [
   'Hotel/Homestay', 'Restaurant/Café', 'Coaching Institute', 'Wellness Business',
   'Clinic', 'Small Manufacturer', 'Real Estate', 'Consultant', 'Local Retailer', 'Startup',
-  'Laughter Yoga', 'Yoga Studio', 'Counsellor/Therapist', 'Art/Design Studio', 'Other',
+  'Laughter Yoga', 'Yoga Studio', 'Counsellor/Therapist', 'Art/Design Studio',
+  'Meditation & Mindfulness YouTuber',
+  'Mental Health & Wellness Creator',
+  'Creator / Influencer Agency',
+  'Course Affiliate & Community',
+  'Other',
 ];
 // Tier 1: highest priority. Tier 2: strong opportunities, less saturated.
 // Tier 3: emerging markets worth testing.
@@ -92,20 +105,198 @@ const DATED_PLATFORM_HINTS = [
 ];
 
 const OUTREACH_CATEGORIES = {
-  no_website: { label: 'No Website', color: 'bg-red-900/40 border-red-600 text-red-300', rank: 0 },
-  outdated_website: { label: 'Outdated Website', color: 'bg-orange-900/40 border-orange-600 text-orange-300', rank: 1 },
-  established_website: { label: 'Established Website', color: 'bg-gray-800 border-gray-600 text-gray-400', rank: 3 },
-  social_only: { label: 'Social Presence Only', color: 'bg-purple-900/40 border-purple-600 text-purple-300', rank: 2 },
-  needs_manual_contact: { label: 'Individual (Freelancer)', color: 'bg-indigo-900/40 border-indigo-600 text-indigo-300', rank: 4 },
+  creator_partner: { label: 'Creator / Influencer / Agency', color: 'bg-emerald-900/40 border-emerald-600 text-emerald-300', rank: 0 },
+  no_website: { label: 'No Website', color: 'bg-red-900/40 border-red-600 text-red-300', rank: 1 },
+  outdated_website: { label: 'Outdated Website', color: 'bg-orange-900/40 border-orange-600 text-orange-300', rank: 2 },
+  established_website: { label: 'Established Website', color: 'bg-gray-800 border-gray-600 text-gray-400', rank: 4 },
+  social_only: { label: 'Social Presence Only', color: 'bg-purple-900/40 border-purple-600 text-purple-300', rank: 3 },
+  needs_manual_contact: { label: 'Individual (Freelancer)', color: 'bg-indigo-900/40 border-indigo-600 text-indigo-300', rank: 5 },
 };
 
 const deriveCategory = (p) => {
+  if (['Meditation & Mindfulness YouTuber', 'Mental Health & Wellness Creator', 'Creator / Influencer Agency', 'Course Affiliate & Community'].includes(p.businessType)) {
+    return 'creator_partner';
+  }
   if (p.needsManualContact) return 'needs_manual_contact';
   if (!p.website) return 'no_website';
   const linkType = detectLinkType(p.website);
   if (linkType !== 'Website') return 'social_only';
   const isDated = DATED_PLATFORM_HINTS.some(hint => p.website.toLowerCase().includes(hint)) || p.website.toLowerCase().startsWith('http://');
   return isDated ? 'outdated_website' : 'established_website';
+};
+
+const formatDraftFormatting = (markdown) => {
+  if (!markdown) return '';
+  let text = markdown.replace(/\r\n/g, '\n');
+
+  // Fix broken wrapped URLs across newlines ONLY if line ended with url boundary (? or & or = or /)
+  text = text.replace(/(https?:\/\/[^\s\n]+[?&=/])\n\s*([a-zA-Z0-9_=&?-]+)/g, '$1$2');
+
+  // Ensure Course: on same line as URL if split across lines
+  text = text.replace(/((?:Feelings & Emotion Course|Feelings & Emotions Course|Emotion Course):\s*)\n\s*(https?:\/\/)/gi, '$1$2');
+
+  // Replace links with proper bold titles & embedded markdown links
+  text = text
+    .replace(/(?:🌟\s*)?(?:About Us\s*\(Twin Souls\)|Twin Souls Portfolio|About Us):\s*https?:\/\/[^\s\n]+/gi,
+      '🌟 **About Us (Twin Souls)**: [skrmblissai.in/twinsouls](https://www.skrmblissai.in/twinsouls)')
+    .replace(/(?:🎬\s*)?(?:YouTube Channel|YouTube|Our YouTube Channel|Channel):\s*https?:\/\/[^\s\n]+/gi,
+      '🎬 **YouTube Channel**: [@SoulfulIntelligenceStudio](https://www.youtube.com/@SoulfulIntelligenceStudio?sub_confirmation=1)')
+    .replace(/(?:📱\s*)?(?:MindGym Daily Practice App|MindGym App|MindGym):\s*https?:\/\/[^\s\n]+/gi,
+      '📱 **MindGym Daily Practice App**: [skrmblissai.in/mindgym](https://www.skrmblissai.in/mindgym)')
+    .replace(/(?:✨\s*)?(?:Feelings & Emotion Course|Feelings & Emotions Course|Emotion Course):\s*https?:\/\/[^\s\n]+/gi,
+      '✨ **Feelings & Emotion Course**: [skrmblissai.in/feelingsandemotioncourse](https://www.skrmblissai.in/feelingsandemotioncourse)')
+    .replace(/(?:🌐\s*)?(?:Portfolio):\s*https?:\/\/[^\s\n]+/gi,
+      '🌐 **Portfolio**: [skrmblissai.in/twinsouls](https://www.skrmblissai.in/twinsouls)')
+    .replace(/(?:💬\s*)?(?:WhatsApp):\s*(?:https?:\/\/wa\.me\/\d+|\+91[0-9\s-]+|[0-9]{10})/gi,
+      '💬 **WhatsApp**: [+91 82175 81238](https://wa.me/918217581238)');
+
+  // Bold numbered headers and ensure preceding blank line
+  text = text.replace(/([^\n])\s*\n\s*(\d+\.\s*(?:[^\w\s]+\s*)?[^:\n]+:)/g, '$1\n\n$2');
+  text = text.replace(/^([ \t]*\d+\.\s*(?:[^\w\s]+\s*)?[^:\n]+:)/gm, (match) => {
+    const trimmed = match.trim();
+    if (trimmed.startsWith('**') && trimmed.endsWith('**')) return match;
+    return `**${trimmed}**`;
+  });
+  text = text.replace(/([^\n])\n\s*(\*{2}d+\.)/g, '$1\n\n$2');
+
+  // Catch any remaining standalone raw URLs not yet inside markdown links [text](url)
+  text = text.replace(/(?<!\[[^\]]*)(?<!\()(https?:\/\/[^\s<)]+)/g, (url) => {
+    let label = url.replace(/^https?:\/\/(www\.)?/, '').replace(/\/$/, '');
+    if (label.includes('youtube.com/@')) {
+      label = '@' + label.split('@')[1].split('?')[0];
+    } else if (label.length > 35) {
+      label = label.slice(0, 32) + '...';
+    }
+    return `[${label}](${url})`;
+  });
+
+  return text;
+};
+
+const OUTREACH_TEMPLATES = {
+  master: {
+    label: 'Master YouTube & Course Pitch',
+    subject: (p) => 'Collaboration Opportunity – YouTube & Course Promotion',
+    body: (p) => `Hi ${p.contactPerson ? p.contactPerson.split(' ')[0] : (p.businessName || 'Team')},
+
+We are Shruti & Smriti (Twin Souls), digital product creators and software developers with 20+ years of tech and product experience:
+🌟 **About Us (Twin Souls)**: [skrmblissai.in/twinsouls](https://www.skrmblissai.in/twinsouls)
+
+We're currently growing a YouTube channel focused on mindfulness, emotional wellbeing, presence, and practical spirituality, inspired by teachings around The Power of Now, Michael Singer and similar wisdom traditions:
+🎬 **YouTube Channel**: [@SoulfulIntelligenceStudio](https://www.youtube.com/@SoulfulIntelligenceStudio?sub_confirmation=1)
+
+Alongside our YouTube channel, we've also built structured online courses and practical daily tools around emotional release and conscious living:
+📱 **MindGym Daily Practice App**: [skrmblissai.in/mindgym](https://www.skrmblissai.in/mindgym)
+✨ **Feelings & Emotion Course**: [skrmblissai.in/feelingsandemotioncourse](https://www.skrmblissai.in/feelingsandemotioncourse)
+
+We're looking to connect with creators, marketers, communities and platforms who can help us:
+• Promote relevant YouTube videos to the right audience
+• Grow the channel organically
+• Market our online courses
+• Explore affiliate / revenue-sharing partnerships (30% to 40% commission per sale)
+• Collaborate on content, campaigns or audience cross-promotion
+
+We're particularly interested in reaching people who already follow mindfulness, spirituality, emotional healing, self-awareness and personal growth content.
+
+If this aligns with what you or your team do, we'd love to explore a collaboration and understand what kind of promotion/partnership you offer.
+
+Warm regards,
+Shruti & Smriti (Twin Souls)
+SKRM Bliss AI
+🌐 **Portfolio**: [skrmblissai.in/twinsouls](https://www.skrmblissai.in/twinsouls)
+💬 **WhatsApp**: [+91 82175 81238](https://wa.me/918217581238)`,
+  },
+  creator: {
+    label: 'YouTuber / Creator Collab',
+    subject: (p) => `Collaboration / Revenue-share idea for ${p.businessName || 'your channel'}`,
+    body: (p) => `Hi ${p.contactPerson ? p.contactPerson.split(' ')[0] : 'there'},
+
+We’ve been following your channel and love how deeply your community engages with your guided meditations, inner wellbeing, and mind practices.
+
+We are Shruti & Smriti (Twin Souls), digital product creators and software developers with 20+ years of tech and product experience:
+🌟 **About Us (Twin Souls)**: [skrmblissai.in/twinsouls](https://www.skrmblissai.in/twinsouls)
+
+We currently run a YouTube channel and digital programs focused on presence, emotional awareness, and practical spirituality (inspired by The Power of Now and Michael Singer):
+🎬 **YouTube Channel**: [@SoulfulIntelligenceStudio](https://www.youtube.com/@SoulfulIntelligenceStudio?sub_confirmation=1)
+
+Alongside the channel, we’ve developed structured practical tools for emotional healing:
+📱 **MindGym Daily Practice App**: [skrmblissai.in/mindgym](https://www.skrmblissai.in/mindgym)
+✨ **Feelings & Emotion Course**: [skrmblissai.in/feelingsandemotioncourse](https://www.skrmblissai.in/feelingsandemotioncourse)
+
+We’d love to explore a win-win collaboration with you:
+
+**1. 💰 30% to 40% Affiliate Revenue-Share:**
+We offer a 30%–40% commission on every course enrolment from your community. We take care of all platform infrastructure, student onboarding, and delivery.
+
+**2. 🎙️ Co-Created Video / Podcast Conversation:**
+A collaborative video or conversation on Witness Consciousness (Sakshi Bhav) and breaking reactive emotional patterns — an evergreen topic your viewers would love.
+
+**3. 📢 Sponsored Feature / Shoutout:**
+If you take on sponsored integrations or shoutouts, we’d be glad to discuss your rates.
+
+If this resonates, we’d be delighted to grant you full preview access to the course and app.
+
+Warm regards,
+Shruti & Smriti (Twin Souls)
+SKRM Bliss AI
+🌐 **Portfolio**: [skrmblissai.in/twinsouls](https://www.skrmblissai.in/twinsouls)
+💬 **WhatsApp**: [+91 82175 81238](https://wa.me/918217581238)`,
+  },
+  agency: {
+    label: 'Agency / Growth Partner',
+    subject: (p) => `Partnership Enquiry – YouTube Growth & Course Marketing (${p.businessName || 'Agency'})`,
+    body: (p) => `Hi ${p.businessName || 'Team'},
+
+We are Shruti & Smriti (Twin Souls), digital product creators and software developers with 20+ years of tech and product experience:
+🌟 **About Us (Twin Souls)**: [skrmblissai.in/twinsouls](https://www.skrmblissai.in/twinsouls)
+
+We are currently scaling our YouTube channel and structured digital courses focused on mindfulness, emotional wellbeing, and practical spirituality:
+🎬 **YouTube Channel**: [@SoulfulIntelligenceStudio](https://www.youtube.com/@SoulfulIntelligenceStudio?sub_confirmation=1)
+📱 **MindGym Daily Practice App**: [skrmblissai.in/mindgym](https://www.skrmblissai.in/mindgym)
+✨ **Feelings & Emotion Course**: [skrmblissai.in/feelingsandemotioncourse](https://www.skrmblissai.in/feelingsandemotioncourse)
+
+We are looking for an experienced growth agency / influencer marketing partner who can support us with:
+• Targeted YouTube channel audience acquisition & video promotion
+• Course marketing & student enrolment funnels
+• Creator partnerships & podcast cross-promotions
+• Affiliate / performance models (we offer 30% to 40% revenue share per enrolment)
+
+Could you share how your agency typically works with creators/course brands and what kind of packages or performance models you offer?
+
+Warm regards,
+Shruti & Smriti (Twin Souls)
+SKRM Bliss AI
+🌐 **Portfolio**: [skrmblissai.in/twinsouls](https://www.skrmblissai.in/twinsouls)
+💬 **WhatsApp**: [+91 82175 81238](https://wa.me/918217581238)`,
+  },
+  affiliate: {
+    label: 'Course Affiliate / Rev-Share (30-40%)',
+    subject: (p) => `Revenue-sharing partnership for your community (${p.businessName || 'Mindfulness'})`,
+    body: (p) => `Hi ${p.contactPerson ? p.contactPerson.split(' ')[0] : (p.businessName || 'there')},
+
+We are Shruti & Smriti (Twin Souls), digital product creators and software developers with 20+ years of tech and product experience:
+🌟 **About Us (Twin Souls)**: [skrmblissai.in/twinsouls](https://www.skrmblissai.in/twinsouls)
+
+We’re reaching out because you lead a thoughtful community interested in mindfulness, habit building, and personal growth:
+🎬 **YouTube Channel**: [@SoulfulIntelligenceStudio](https://www.youtube.com/@SoulfulIntelligenceStudio?sub_confirmation=1)
+
+We have created structured practical programs and tools around emotional healing and daily mind training:
+📱 **MindGym Daily Practice App**: [skrmblissai.in/mindgym](https://www.skrmblissai.in/mindgym)
+✨ **Feelings & Emotion Course**: [skrmblissai.in/feelingsandemotioncourse](https://www.skrmblissai.in/feelingsandemotioncourse)
+
+We’d love to invite your community into a simple 30% to 40% revenue-sharing partnership:
+• You earn 30% to 40% recurring commission on every member who enrols in our courses
+• Your audience receives high-quality, practical exercises for emotional awareness and mental stillness
+• Zero setup or technical overhead on your end — we handle the entire platform, student support, and delivery
+
+If this sounds like a great fit for your audience, we’d love to send you complimentary preview access.
+
+Warm regards,
+Shruti & Smriti (Twin Souls)
+SKRM Bliss AI
+🌐 **Portfolio**: [skrmblissai.in/twinsouls](https://www.skrmblissai.in/twinsouls)
+💬 **WhatsApp**: [+91 82175 81238](https://wa.me/918217581238)`,
+  },
 };
 
 // Discovery embeds "Prospect fit score: N/8" (no website / right-sized /
@@ -335,6 +526,7 @@ function OutreachAgent() {
   const [activeMockupProspect, setActiveMockupProspect] = useState(null);
   const [form, setForm] = useState(emptyForm);
   const [expandedId, setExpandedId] = useState(null);
+  const [previewDraftId, setPreviewDraftId] = useState(null);
   const [busyId, setBusyId] = useState(null);
   const [settings, setSettings] = useState(null);
   const [findingProspects, setFindingProspects] = useState(false);
@@ -368,6 +560,48 @@ function OutreachAgent() {
 
   const [triggeringSend, setTriggeringSend] = useState(false);
   const [triggerSendResult, setTriggerSendResult] = useState(null);
+  const [findingEmailsBatch, setFindingEmailsBatch] = useState(false);
+  const [batchEmailResult, setBatchEmailResult] = useState(null);
+
+  const handleAutoFindEmail = async (p) => {
+    if (!p.website) return alert('No website available for this prospect.');
+    setBusyId(p.id + '-find-email');
+    try {
+      const res = await fetch(`${API}/prospects/${p.id}/find-email`, { method: 'POST' });
+      const data = await res.json();
+      if (data.success && data.email) {
+        handleFieldChange(p.id, 'email', data.email);
+        showToast(`Found email for ${p.businessName}: ${data.email}`, 'success');
+      } else {
+        showToast(data.message || 'No email found on website. Try Google link.', 'warning');
+      }
+    } catch (e) {
+      showToast('Error searching email: ' + e.message, 'warning');
+    } finally {
+      setBusyId(null);
+    }
+  };
+
+  const handleBatchAutoFind = async () => {
+    setFindingEmailsBatch(true);
+    setBatchEmailResult(null);
+    try {
+      const res = await fetch(`${API}/auto-find-emails`, { method: 'POST' });
+      const data = await res.json();
+      setBatchEmailResult(data);
+      if (data.found > 0) {
+        await fetchProspects();
+        showToast(`Auto-found ${data.found} new email(s)!`, 'success');
+      } else {
+        showToast(`Checked ${data.checked} websites, no new emails found.`, 'info');
+      }
+    } catch (e) {
+      showToast('Batch email finder error: ' + e.message, 'warning');
+    } finally {
+      setFindingEmailsBatch(false);
+    }
+  };
+
 
   // Layout View Tabs & Pagination State
   const [activeTab, setActiveTab] = useState('all'); // 'all' | 'priority' | 'awaiting' | 'inQueue' | 'contacted'
@@ -418,11 +652,15 @@ function OutreachAgent() {
     setFreelancerError('');
     setFreelancerResultCount(null);
     try {
-      const res = await fetch(`${API}/find-freelancers`, {
+      const res = await fetch(`${FUNCTIONS_DIRECT_API}/find-freelancers`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ cities: freelancerCities.length ? freelancerCities : undefined, freelancerTypes: selectedFreelancerTypes, countPerType: 5 }),
       });
+      const contentType = res.headers.get('content-type') || '';
+      if (!contentType.includes('application/json')) {
+        throw new Error(`Server returned an unexpected response (status ${res.status}) — try again in a moment.`);
+      }
       const data = await res.json();
       if (data.error) throw new Error(data.error);
       setFreelancerResultCount(data.found.length);
@@ -439,11 +677,15 @@ function OutreachAgent() {
     setDirectoryError('');
     setDirectoryResultCount(null);
     try {
-      const res = await fetch(`${API}/import-therapy-directory`, {
+      const res = await fetch(`${FUNCTIONS_DIRECT_API}/import-therapy-directory`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ count: 20 }),
       });
+      const contentType = res.headers.get('content-type') || '';
+      if (!contentType.includes('application/json')) {
+        throw new Error(`Server returned an unexpected response (status ${res.status}) — try again in a moment.`);
+      }
       const data = await res.json();
       if (data.error) throw new Error(data.error);
       setDirectoryResultCount(data.found.length);
@@ -460,11 +702,15 @@ function OutreachAgent() {
     setCounsellingDirError('');
     setCounsellingDirResultCount(null);
     try {
-      const res = await fetch(`${API}/import-counselling-directory`, {
+      const res = await fetch(`${FUNCTIONS_DIRECT_API}/import-counselling-directory`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ count: 30 }),
       });
+      const contentType = res.headers.get('content-type') || '';
+      if (!contentType.includes('application/json')) {
+        throw new Error(`Server returned an unexpected response (status ${res.status}) — try again in a moment.`);
+      }
       const data = await res.json();
       if (data.error) throw new Error(data.error);
       setCounsellingDirResultCount(data.imported);
@@ -490,11 +736,15 @@ function OutreachAgent() {
     setFindError('');
     setFindResultCount(null);
     try {
-      const res = await fetch(`${API}/find-prospects`, {
+      const res = await fetch(`${FUNCTIONS_DIRECT_API}/find-prospects`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(settings),
       });
+      const contentType = res.headers.get('content-type') || '';
+      if (!contentType.includes('application/json')) {
+        throw new Error(`Server returned an unexpected response (status ${res.status}) — try again in a moment.`);
+      }
       const data = await res.json();
       if (data.error) throw new Error(data.error);
       setFindResultCount(data.found.length);
@@ -864,9 +1114,20 @@ function OutreachAgent() {
   const handleDraftMissing = async () => {
     setDraftingMissing(true);
     try {
-      const res = await fetch(`${API}/draft-missing`, { method: 'POST' });
-      const data = await res.json();
+      const res = await fetch(`${FUNCTIONS_DIRECT_API}/draft-missing`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ limit: 15 }),
+      });
+      const text = await res.text();
+      let data;
+      try {
+        data = JSON.parse(text);
+      } catch (err) {
+        throw new Error(`Server returned non-JSON response (${res.status})`);
+      }
       if (data.error) throw new Error(data.error);
+      if (showToast) showToast(`✨ Drafted ${data.updated} missing email(s)${data.remaining ? ` (${data.remaining} remaining)` : ''}`, 'success');
       await fetchProspects();
     } catch (e) {
       alert('Could not draft missing emails: ' + e.message);
@@ -1000,12 +1261,18 @@ function OutreachAgent() {
   }, [prospects, categoryFilter, emailOnlyFilter, nonIndianFilter, ukOnlyFilter, priorityOnlyFilter, noWebsiteFilter]);
 
   const tabCounts = useMemo(() => {
+    let creators = 0;
+    let ready = 0;
+    let parked = 0;
     let priority = 0;
     let awaiting = 0; // Needs Review only — drafts waiting for your approval click
     let inQueue  = 0; // Already approved, waiting to be auto-sent
     let contacted = 0;
 
     approvalQueue.forEach(({ p, kind }) => {
+      if (isCreatorProspect(p)) creators++;
+      if (p.email && contactedVia(p) === null) ready++;
+      if (!p.email) parked++;
       const pInfo = priorityInfo(p, kind);
       if (pInfo && pInfo.label !== null) priority++;
       const stage = computeSendStage(p, kind);
@@ -1016,6 +1283,9 @@ function OutreachAgent() {
 
     return {
       all: approvalQueue.length,
+      creators,
+      ready,
+      parked,
       priority,
       awaiting,
       inQueue,
@@ -1026,7 +1296,13 @@ function OutreachAgent() {
   const filteredApprovalQueue = useMemo(() => {
     let list = approvalQueue;
 
-    if (activeTab === 'priority') {
+    if (activeTab === 'creators') {
+      list = list.filter(({ p }) => isCreatorProspect(p));
+    } else if (activeTab === 'ready') {
+      list = list.filter(({ p }) => !!p.email && contactedVia(p) === null);
+    } else if (activeTab === 'parked') {
+      list = list.filter(({ p }) => !p.email);
+    } else if (activeTab === 'priority') {
       list = list.filter(({ p, kind }) => priorityInfo(p, kind).label !== null);
     } else if (activeTab === 'awaiting') {
       list = list.filter(({ p, kind }) => {
@@ -1222,7 +1498,7 @@ function OutreachAgent() {
                 All Drafts Approved ✓ — {tabCounts.inQueue} Email{tabCounts.inQueue === 1 ? '' : 's'} Queued for Auto-Send
               </span>
               <p className="text-xs text-indigo-300 mt-0.5">
-                The scheduler sends up to {settings?.emailsPerBatch ?? 2} emails per hour between {settings?.emailSendWindowStartHour ?? 9}:00–{settings?.emailSendWindowEndHour ?? 20}:00 IST. Nothing left to approve.
+                The scheduler sends up to {settings?.emailsPerBatch ?? 2} emails every 2 hours between {settings?.emailSendWindowStartHour ?? 9}:00–{settings?.emailSendWindowEndHour ?? 20}:00 IST. Nothing left to approve.
               </p>
             </div>
           </div>
@@ -1271,7 +1547,7 @@ function OutreachAgent() {
             <div>
               <h2 className="text-lg font-semibold text-white">Daily Email Queue</h2>
               <p className="text-xs text-gray-500 mt-0.5">
-                Approved emails are auto-sent in small paced batches — {settings.emailsPerBatch ?? 2} per hour between {settings.emailSendWindowStartHour ?? 9}:00–{settings.emailSendWindowEndHour ?? 20}:00 IST, up to a daily cap.
+                Approved emails are auto-sent in small paced batches — {settings.emailsPerBatch ?? 2} every 2 hours between {settings.emailSendWindowStartHour ?? 9}:00–{settings.emailSendWindowEndHour ?? 20}:00 IST, up to a daily cap.
               </p>
               <div className="flex items-center gap-2 mt-2 flex-wrap text-xs">
                 <span className={`px-2.5 py-1 rounded-full font-semibold border ${
@@ -1348,7 +1624,7 @@ function OutreachAgent() {
               />
             </div>
             <div>
-              <label className="block text-xs text-gray-400 mb-1">Per batch (hourly)</label>
+              <label className="block text-xs text-gray-400 mb-1">Per batch (every 2 hours)</label>
               <input
                 type="number" min={1} max={20}
                 className="bg-gray-900 border border-gray-700 rounded-lg p-2 text-white text-sm outline-none w-24"
@@ -1374,15 +1650,60 @@ function OutreachAgent() {
         <div className="flex flex-wrap items-center justify-between border-b border-gray-700/80 pb-4 gap-3">
           <div className="flex items-center space-x-2 overflow-x-auto py-1">
             <button
+              onClick={() => { setActiveTab('creators'); setCurrentPage(1); }}
+              className={`flex items-center space-x-2 text-xs font-bold px-4 py-2.5 rounded-xl border transition-all ${
+                activeTab === 'creators'
+                  ? 'bg-gradient-to-r from-rose-600 to-red-600 border-rose-500 text-white shadow-lg shadow-rose-900/40 ring-1 ring-rose-400'
+                  : 'bg-rose-950/30 border-rose-800/60 text-rose-300 hover:bg-rose-900/50 hover:text-white'
+              }`}
+            >
+              <span className="text-base leading-none">🎬</span>
+              <span>YouTube & Creators</span>
+              <span className={`px-2 py-0.5 rounded-full text-[10px] font-black ${activeTab === 'creators' ? 'bg-rose-800 text-rose-100' : 'bg-rose-900/80 text-rose-300'}`}>
+                {tabCounts.creators}
+              </span>
+            </button>
+
+            <button
+              onClick={() => { setActiveTab('ready'); setCurrentPage(1); }}
+              className={`flex items-center space-x-2 text-xs font-semibold px-4 py-2.5 rounded-xl border transition-all ${
+                activeTab === 'ready'
+                  ? 'bg-emerald-600 border-emerald-500 text-white shadow-lg shadow-emerald-900/30'
+                  : 'bg-gray-900/60 border-gray-700 text-emerald-400 hover:bg-gray-700 hover:text-white'
+              }`}
+              title="Show only leads that have an email and are ready for outreach — zero clutter"
+            >
+              <span>⚡ Ready to Send</span>
+              <span className={`px-2 py-0.5 rounded-full text-[10px] ${activeTab === 'ready' ? 'bg-emerald-700 text-emerald-100' : 'bg-gray-800 text-gray-400'}`}>
+                {tabCounts.ready}
+              </span>
+            </button>
+
+            <button
+              onClick={() => { setActiveTab('parked'); setCurrentPage(1); }}
+              className={`flex items-center space-x-2 text-xs font-semibold px-4 py-2.5 rounded-xl border transition-all ${
+                activeTab === 'parked'
+                  ? 'bg-amber-600 border-amber-500 text-white shadow-lg shadow-amber-900/30'
+                  : 'bg-gray-900/60 border-gray-700 text-amber-400 hover:bg-gray-700 hover:text-white'
+              }`}
+              title="Prospects missing an email are parked here so active outreach never stops"
+            >
+              <span>⏸️ Parked (No Email)</span>
+              <span className={`px-2 py-0.5 rounded-full text-[10px] ${activeTab === 'parked' ? 'bg-amber-700 text-amber-100' : 'bg-gray-800 text-gray-400'}`}>
+                {tabCounts.parked}
+              </span>
+            </button>
+
+            <button
               onClick={() => { setActiveTab('all'); setCurrentPage(1); }}
               className={`flex items-center space-x-2 text-xs font-semibold px-4 py-2.5 rounded-xl border transition-all ${
                 activeTab === 'all'
-                  ? 'bg-emerald-600 border-emerald-500 text-white shadow-lg shadow-emerald-900/30'
+                  ? 'bg-gray-700 border-gray-600 text-white shadow-lg'
                   : 'bg-gray-900/60 border-gray-700 text-gray-400 hover:bg-gray-700 hover:text-white'
               }`}
             >
               <span>All Prospects</span>
-              <span className={`px-2 py-0.5 rounded-full text-[10px] ${activeTab === 'all' ? 'bg-emerald-700 text-emerald-100' : 'bg-gray-800 text-gray-400'}`}>
+              <span className={`px-2 py-0.5 rounded-full text-[10px] ${activeTab === 'all' ? 'bg-gray-800 text-gray-200' : 'bg-gray-800 text-gray-400'}`}>
                 {tabCounts.all}
               </span>
             </button>
@@ -1586,6 +1907,28 @@ function OutreachAgent() {
           )}
         </div>
 
+        
+        {activeTab === 'parked' && (
+          <div className="bg-amber-950/40 border border-amber-600/50 rounded-2xl p-4 flex items-center justify-between flex-wrap gap-3">
+            <div className="space-y-0.5">
+              <span className="text-sm font-bold text-amber-300 flex items-center gap-2">
+                <span>⏸️ Parked Leads (Missing Email Address)</span>
+              </span>
+              <p className="text-xs text-amber-200/80">
+                These leads are kept safe here so your active daily outreach is never blocked. You can run Auto-Find or search Google when you have time.
+              </p>
+            </div>
+            <button
+              onClick={handleBatchAutoFind}
+              disabled={findingEmailsBatch}
+              className="flex items-center space-x-2 bg-amber-600 hover:bg-amber-500 disabled:opacity-50 text-gray-950 font-bold text-xs py-2 px-4 rounded-xl transition-all cursor-pointer shadow-md"
+            >
+              {findingEmailsBatch ? <Loader2 className="w-4 h-4 animate-spin" /> : <Search className="w-4 h-4" />}
+              <span>{findingEmailsBatch ? 'Scraping Websites…' : '🔍 Auto-Find Missing Emails (Batch)'}</span>
+            </button>
+          </div>
+        )}
+
         {/* Prospect List */}
         {filteredApprovalQueue.length === 0 ? (
           <div className="py-8 text-center text-sm text-gray-500 bg-gray-900/30 rounded-xl border border-gray-800">
@@ -1663,18 +2006,43 @@ function OutreachAgent() {
                       );
                     })()}
                     <span className="flex-shrink-0 flex items-center gap-1.5 flex-nowrap min-w-0">
-                      <a
-                        href={googleSearchLink(p.businessName, p.notes)}
-                        target="_blank" rel="noopener noreferrer"
-                        onClick={e => e.stopPropagation()}
-                        className="flex-shrink-0 flex items-center gap-1.5 font-bold text-blue-400 hover:text-blue-300 underline whitespace-nowrap text-sm max-w-[280px] sm:max-w-[480px] truncate"
-                        title={p.businessName}
-                      >
-                        <Search className="w-3.5 h-3.5 flex-shrink-0" />
-                        <span className="truncate">{p.businessName}</span>
-                      </a>
-                      {isUK(p) && (
-                        <span className="flex-shrink-0 text-[10px] px-1.5 py-0.5 rounded-full font-bold bg-indigo-900/40 border border-indigo-600 text-indigo-300">UK</span>
+                      {isCreatorProspect(p) ? (
+                        <>
+                          <a
+                            href={p.website || googleSearchLink(p.businessName, p.notes)}
+                            target="_blank" rel="noopener noreferrer"
+                            onClick={e => e.stopPropagation()}
+                            className="flex-shrink-0 flex items-center gap-1.5 font-black text-rose-300 hover:text-white underline whitespace-nowrap text-sm max-w-[280px] sm:max-w-[480px] truncate"
+                            title={`${p.businessName} - ${p.businessType}`}
+                          >
+                            <span className="text-sm">▶️</span>
+                            <span className="truncate">{p.businessName}</span>
+                          </a>
+                          <span className={`flex-shrink-0 text-[10px] px-2 py-0.5 rounded-full font-bold border ${
+                            p.businessType.includes('YouTuber') ? 'bg-red-950/80 border-red-500 text-red-200' :
+                            p.businessType.includes('Mental Health') ? 'bg-purple-950/80 border-purple-500 text-purple-200' :
+                            p.businessType.includes('Agency') ? 'bg-blue-950/80 border-blue-500 text-blue-200' :
+                            'bg-emerald-950/80 border-emerald-500 text-emerald-200'
+                          }`}>
+                            {p.businessType.replace('Meditation & Mindfulness ', '').replace('Mental Health & ', '')}
+                          </span>
+                        </>
+                      ) : (
+                        <>
+                          <a
+                            href={googleSearchLink(p.businessName, p.notes)}
+                            target="_blank" rel="noopener noreferrer"
+                            onClick={e => e.stopPropagation()}
+                            className="flex-shrink-0 flex items-center gap-1.5 font-bold text-blue-400 hover:text-blue-300 underline whitespace-nowrap text-sm max-w-[280px] sm:max-w-[480px] truncate"
+                            title={p.businessName}
+                          >
+                            <Search className="w-3.5 h-3.5 flex-shrink-0" />
+                            <span className="truncate">{p.businessName}</span>
+                          </a>
+                          {isUK(p) && (
+                            <span className="flex-shrink-0 text-[10px] px-1.5 py-0.5 rounded-full font-bold bg-indigo-900/40 border border-indigo-600 text-indigo-300">UK</span>
+                          )}
+                        </>
                       )}
                       {contactedVia(p) ? (
                         <span className="flex-shrink-0 max-w-[140px] truncate inline-block text-[10px] px-1.5 py-0.5 rounded-full font-bold bg-emerald-900/40 border border-emerald-600 text-emerald-300" title="Already reached via this channel">
@@ -1688,13 +2056,33 @@ function OutreachAgent() {
                       <div className="flex-shrink-0 flex items-center gap-1.5 bg-amber-950/70 border border-amber-500/80 rounded-lg px-2.5 py-1 shadow-md shadow-amber-950/50" onClick={e => e.stopPropagation()}>
                         <span className="text-amber-300 text-xs font-bold animate-pulse">⚠️ Add Email:</span>
                         <input
-                          className="w-48 bg-gray-950 border border-amber-500/60 focus:border-amber-400 rounded-md px-2 py-0.5 text-white text-xs outline-none placeholder:text-gray-500"
+                          className="w-40 bg-gray-950 border border-amber-500/60 focus:border-amber-400 rounded-md px-2 py-0.5 text-white text-xs outline-none placeholder:text-gray-500"
                           placeholder="e.g. name@domain.com"
-                          title="Enter email address to enable queueing and sending"
+                          title="Enter email address"
                           onClick={e => e.stopPropagation()}
                           onKeyDown={e => { if (e.key === 'Enter') e.target.blur(); }}
                           onBlur={e => { if (e.target.value.trim()) handleFieldChange(p.id, 'email', e.target.value.trim()); }}
                         />
+                        {p.website && (
+                          <button
+                            type="button"
+                            onClick={() => handleAutoFindEmail(p)}
+                            disabled={busyId === p.id + '-find-email'}
+                            title="Auto-scrape website contact & about pages for email"
+                            className="flex items-center space-x-1 bg-emerald-700 hover:bg-emerald-600 disabled:opacity-50 text-white text-[10px] font-bold px-2 py-1 rounded transition-all cursor-pointer whitespace-nowrap"
+                          >
+                            {busyId === p.id + '-find-email' ? <Loader2 className="w-3 h-3 animate-spin" /> : <Search className="w-3 h-3" />}
+                            <span>Auto-Find</span>
+                          </button>
+                        )}
+                        <a
+                          href={`https://www.google.com/search?q=${encodeURIComponent(`"${p.businessName}" (email OR contact OR "@")`)}`}
+                          target="_blank" rel="noopener noreferrer"
+                          title="Quick 1-click Google search for contact & email info"
+                          className="text-[10px] bg-blue-900/60 hover:bg-blue-800 text-blue-200 border border-blue-600/50 px-2 py-1 rounded transition-all whitespace-nowrap font-medium"
+                        >
+                          Google ↗
+                        </a>
                       </div>
                     )}
                   </div>
@@ -1850,20 +2238,108 @@ function OutreachAgent() {
                           <p className="whitespace-pre-wrap text-blue-100/90">{p.research}</p>
                         </div>
                       )}
-                      {body && (
+                      
+                      {/* Outreach Template Presets */}
+                      <div className="bg-gray-900/90 border border-indigo-900/50 rounded-xl p-3 space-y-2">
+                        <div className="flex items-center justify-between">
+                          <span className="text-xs font-semibold text-indigo-300 flex items-center gap-1.5">
+                            <Sparkles className="w-3.5 h-3.5 text-indigo-400" />
+                            Outreach Pitch Presets (Master / Creator / Agency / Affiliate)
+                          </span>
+                          <span className="text-[11px] text-gray-400">Click to apply instant tailored pitch</span>
+                        </div>
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <div className="flex flex-wrap gap-2">
+                            {Object.entries(OUTREACH_TEMPLATES).map(([key, tpl]) => (
+                              <button
+                                key={key}
+                                type="button"
+                                onClick={() => {
+                                  handleFieldChange(p.id, subjectField, tpl.subject(p));
+                                  handleFieldChange(p.id, bodyField, tpl.body(p));
+                                }}
+                                className="text-xs bg-gray-800 hover:bg-indigo-600 border border-gray-700 hover:border-indigo-400 text-gray-200 hover:text-white px-3 py-1.5 rounded-lg transition-all font-medium cursor-pointer shadow-sm active:scale-95"
+                              >
+                                {tpl.label}
+                              </button>
+                            ))}
+                          </div>
+                          {body && (
+                            <div className="flex items-center gap-2">
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  const formatted = formatDraftFormatting(body);
+                                  handleFieldChange(p.id, bodyField, formatted);
+                                  showToast('✨ Formatted spacing, bold headers & embedded links!', 'success');
+                                }}
+                                className="text-xs bg-amber-900/60 hover:bg-amber-800 border border-amber-600 text-amber-200 hover:text-white px-2.5 py-1.5 rounded-lg transition-all font-medium flex items-center gap-1 shadow-sm"
+                                title="Auto-format links to embedded markdown and bold numbered points"
+                              >
+                                <Sparkles className="w-3.5 h-3.5 text-amber-300" />
+                                Format Links & Bold
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => setPreviewDraftId(prev => (prev === p.id ? null : p.id))}
+                                className={`text-xs px-2.5 py-1.5 rounded-lg border font-medium transition-all shadow-sm ${previewDraftId === p.id ? 'bg-indigo-600 text-white border-indigo-400' : 'bg-gray-800 text-gray-300 border-gray-700 hover:border-gray-500'}`}
+                              >
+                                {previewDraftId === p.id ? 'Edit Draft' : '👁️ Preview Email'}
+                              </button>
+                            </div>
+                          )}
+                        </div>
+                      </div>
+
+                      {body ? (
                         <>
                           <input
                             className="w-full bg-gray-900 border border-gray-700 rounded-lg p-2 text-white text-sm font-medium outline-none"
+                            placeholder="Email Subject"
                             value={subject || ''}
                             onChange={e => handleFieldChange(p.id, subjectField, e.target.value)}
                           />
-                          <textarea
-                            className="w-full bg-gray-900 border border-gray-700 rounded-lg p-2 text-white text-sm outline-none resize-y"
-                            rows={8}
-                            value={body || ''}
-                            onChange={e => handleFieldChange(p.id, bodyField, e.target.value)}
-                          />
+                          {previewDraftId === p.id ? (
+                            <div className="w-full bg-[#1c1917] border border-amber-900/50 rounded-xl p-4 text-[#f5ebe0] font-sans text-sm leading-relaxed space-y-3 shadow-inner">
+                              <div className="text-xs font-semibold text-amber-400/80 uppercase tracking-wider pb-1 border-b border-amber-900/40">Formatted Email Preview</div>
+                              {formatDraftFormatting(body).split(/\n\s*\n/).map((block, bIdx) => {
+                                const lines = block.split('\n').filter(Boolean);
+                                const isNumbered = /^\s*\*\*\d+\./.test(lines[0]);
+                                if (isNumbered) {
+                                  return (
+                                    <div key={bIdx} className="bg-[#292522]/80 border border-amber-700/30 rounded-lg p-3 space-y-1 my-2">
+                                      <div className="font-bold text-amber-200 text-sm">{lines[0].replace(/\*\*/g, '')}</div>
+                                      {lines.slice(1).map((subL, sIdx) => (
+                                        <div key={sIdx} className="text-gray-200 text-xs leading-relaxed" dangerouslySetInnerHTML={{
+                                          __html: subL.replace(/\[([^\]]+)\]\(([^)]+)\)/g, '<a href="$2" target="_blank" rel="noreferrer" style="color:#c1793a;font-weight:600;text-decoration:underline;">$1</a>').replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>')
+                                        }} />
+                                      ))}
+                                    </div>
+                                  );
+                                }
+                                return (
+                                  <div key={bIdx} className="space-y-1">
+                                    {lines.map((line, lIdx) => (
+                                      <div key={lIdx} dangerouslySetInnerHTML={{
+                                        __html: line.replace(/\[([^\]]+)\]\(([^)]+)\)/g, '<a href="$2" target="_blank" rel="noreferrer" style="color:#c1793a;font-weight:600;text-decoration:underline;">$1</a>').replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>')
+                                      }} />
+                                    ))}
+                                  </div>
+                                );
+                              })}
+                            </div>
+                          ) : (
+                            <textarea
+                              className="w-full bg-gray-900 border border-gray-700 rounded-lg p-2 text-white text-sm outline-none resize-y"
+                              rows={8}
+                              placeholder="Email Body"
+                              value={body || ''}
+                              onChange={e => handleFieldChange(p.id, bodyField, e.target.value)}
+                            />
+                          )}
                         </>
+                      ) : (
+                        <p className="text-xs text-gray-500 italic">No email draft yet. Click "Draft Email" or click any Preset above to instantly apply.</p>
                       )}
                       {body && (
                         <div className="bg-gray-900 border border-gray-700 rounded-lg p-3 space-y-3">
