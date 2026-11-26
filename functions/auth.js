@@ -77,6 +77,7 @@ const registerAuth = (app, loginsFile = LOGINS_FILE) => {
     const user = verify((req.headers.authorization || '').replace(/^Bearer /, ''));
     if (!user) return res.status(401).json({ error: 'Please sign in' });
     if (user.role !== 'admin' && !url.startsWith('/api/tracker/')) return res.status(403).json({ error: 'Not allowed' });
+    req.user = user;
     next();
   });
 };

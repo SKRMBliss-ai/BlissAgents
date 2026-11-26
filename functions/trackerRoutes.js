@@ -4,6 +4,7 @@
 // saveFile(key, buffer), combine(partKeys, key, contentType), fileSize(key),
 // readStream(key, start, end), removeFile(key).
 const crypto = require('crypto');
+const { locate } = require('./scriptText');
 
 // Uploads arrive in parts because Cloud Run rejects requests over 32 MB.
 const PART_BYTES = 8 * 1024 * 1024;
@@ -34,6 +35,7 @@ const imageType = (b) => {
 const PEOPLE = ['Shruti', 'Sim', 'Rashmi'];
 const STATUSES = ['Not started', 'In progress', 'Review needed', 'Reviewed', 'Done'];
 const PRIORITIES = ['High', 'Medium', 'Low'];
+const REVIEW_PRIORITIES = ['Review first', 'Normal', 'Can wait'];
 // A tag needs at least one letter, so "#1" in a title is left alone.
 const TAG = /#(?=[\p{N}_-]*\p{L})[\p{L}\p{N}_-]+/gu;
 const cleanTags = (list) => [...new Set(list
@@ -64,6 +66,44 @@ const moveTo = (task, stage, date) => ({
   date: date || task.date,
 });
 
+// Script review. History lives on the task itself, so it is capped to stay within
+// Firestore's document size limit; the oldest versions are dropped first.
+const VERDICTS = ['Started', 'Approved', 'Changes requested'];
+const MAX_VERSIONS = 50;
+const MAX_VERSION_CHARS = 200000;
+const MAX_NOTES = 200;
+const PRESENT_MS = 60000;
+const STALE_SCRIPT = [409, 'Someone changed the script just now. Read the new version and try again.'];
+
+// Where a project's script starts (Claude) and where it is kept (Google Drive).
+const PROJECT_LINKS = {
+  claudeLink: { hosts: ['claude.ai'], message: 'The Claude link must start with https://claude.ai/' },
+  driveLink: { hosts: ['docs.google.com', 'drive.google.com'], message: 'The Drive link must be a docs.google.com or drive.google.com address' },
+};
+const linkOn = (link, hosts) => {
+  try {
+    const url = new URL(link);
+    return url.protocol === 'https:' && hosts.includes(url.hostname) && link.length <= 500;
+  } catch {
+    return false;
+  }
+};
+
+const currentVersion = (task) => task.versions?.at(-1)?.id || 'original';
+const text = (v, max) => (typeof v === 'string' ? v.trim().slice(0, max) : '');
+const entry = (by, fields) => ({ id: crypto.randomUUID(), by, at: new Date().toISOString(), ...fields });
+
+const addVersion = (task, script, by, createdAt, extra) => {
+  // Text written before history existed becomes the first version.
+  const history = task.versions?.length ? task.versions
+    : task.script ? [{ id: 'original', script: task.script, by: '', at: createdAt }] : [];
+  let versions = [...history, entry(by, { script, ...extra })];
+  while (versions.length > 2 && (versions.length > MAX_VERSIONS || versions.reduce((n, v) => n + v.script.length, 0) > MAX_VERSION_CHARS)) {
+    versions = versions.slice(1);
+  }
+  return versions;
+};
+
 const cleanTitle = (v) => (typeof v === 'string' ? v.trim().slice(0, 200) : '');
 const isDate = (v) => typeof v === 'string' && (v === '' || /^\d{4}-\d{2}-\d{2}$/.test(v));
 
@@ -75,6 +115,7 @@ const subtaskPatch = (body = {}) => {
   if (STATUSES.includes(body.status)) patch.status = body.status;
   if (PRIORITIES.includes(body.priority)) patch.priority = body.priority;
   if (Array.isArray(body.tags)) patch.tags = cleanTags(body.tags);
+  if (REVIEW_PRIORITIES.includes(body.reviewPriority)) patch.reviewPriority = body.reviewPriority;
   if (typeof body.script === 'string') patch.script = body.script.slice(0, 20000);
   if (typeof body.notes === 'string') patch.notes = body.notes.slice(0, 5000);
   if (body.link === '' || (typeof body.link === 'string' && /^https?:\/\/\S+$/.test(body.link.trim()))) {
@@ -137,6 +178,7 @@ const registerTracker = (app, store) => {
       subtasks = [{
         id: crypto.randomUUID(), title: named.title, tags: named.tags, priority, stage, assignee: STAGE_OWNER[stage] || createdBy, status: 'Not started',
         date: isDate(req.body.date) ? req.body.date : '', script, notes,
+        versions: script ? [entry(req.user?.name || createdBy, { script })] : [],
       }];
     }
     res.status(201).json(await store.create({
@@ -162,12 +204,128 @@ const registerTracker = (app, store) => {
     await mutate(req, res, (idea) => ({ ...idea, subtasks: [...idea.subtasks, subtask] }));
   }));
 
+  // Changes one task. `change` returns the new task, or [status, message] to refuse.
+  const editTask = async (req, res, change) => {
+    let problem;
+    const idea = await store.mutate(req.params.id, (current) => {
+      problem = [404, 'Sub-task not found'];
+      return {
+        ...current,
+        subtasks: current.subtasks.map((s) => {
+          if (s.id !== req.params.subId) return s;
+          const next = change(s, current);
+          problem = Array.isArray(next) ? next : null;
+          return problem ? s : next;
+        }),
+      };
+    });
+    if (!idea) return res.status(404).json({ error: 'Idea not found' });
+    if (problem) return res.status(problem[0]).json({ error: problem[1] });
+    res.json(idea);
+  };
+
+  // The signed-in person, so nobody can review or comment under another name.
+  const who = (req) => req.user?.name || '';
+
   app.put('/api/tracker/ideas/:id/subtasks/:subId', handle(async (req, res) => {
-    const patch = subtaskPatch(req.body);
-    const { stage } = req.body;
-    await mapTask(req, res, (s, idea) => {
+    const { stage, restoreVersion, baseVersion } = req.body;
+    await editTask(req, res, (s, idea) => {
+      const patch = subtaskPatch(req.body);
+      let restoredFrom;
+      if (restoreVersion) {
+        const old = s.versions?.find(v => v.id === restoreVersion);
+        if (!old) return [404, 'That version is no longer available'];
+        patch.script = old.script;
+        restoredFrom = old.at;
+      }
+      for (const [key, { hosts, message }] of Object.entries(PROJECT_LINKS)) {
+        if (typeof req.body[key] !== 'string') continue;
+        const link = req.body[key].trim();
+        if (link && !linkOn(link, hosts)) return [400, message];
+        patch[key] = link;
+      }
       const next = { ...s, ...patch };
+      if (patch.script !== undefined && patch.script !== (s.script || '')) {
+        if (baseVersion && baseVersion !== currentVersion(s)) return STALE_SCRIPT;
+        next.versions = addVersion(s, patch.script, who(req), idea.createdAt, restoredFrom ? { restoredFrom } : {});
+      }
       return (BOARDS[idea.studio] || []).includes(stage) && stage !== s.stage ? moveTo(next, stage, patch.date) : next;
+    });
+  }));
+
+  app.post('/api/tracker/ideas/:id/subtasks/:subId/reviews', handle(async (req, res) => {
+    const { verdict, versionId } = req.body;
+    if (!VERDICTS.includes(verdict)) return res.status(400).json({ error: 'Unknown review decision' });
+    await editTask(req, res, (s) => {
+      if (!s.script?.trim()) return [400, 'There is no script to review yet'];
+      // A decision only counts for the text the reviewer actually read.
+      if (versionId !== currentVersion(s)) return STALE_SCRIPT;
+      const review = entry(who(req), { verdict, note: text(req.body.note, 500), versionId });
+      return { ...s, reviews: [...(s.reviews || []), review].slice(-MAX_NOTES) };
+    });
+  }));
+
+  // The selected words must appear exactly once, or a change could land in the wrong place.
+  const findQuote = (script, quote) => {
+    const found = locate(script || '', quote);
+    if (found.count === 1) return found;
+    return [409, found.count ? 'Those words appear more than once. Select a longer phrase.' : 'Those words are no longer in the script. Edit it by hand.'];
+  };
+
+  app.post('/api/tracker/ideas/:id/subtasks/:subId/comments', handle(async (req, res) => {
+    const quote = text(req.body.quote, 2001);
+    const suggestion = text(req.body.suggestion, 2000);
+    const body = text(req.body.text, 2000);
+    if (!body && !suggestion) return res.status(400).json({ error: 'Write a comment first' });
+    if (quote.length > 2000) return res.status(400).json({ error: 'Select a shorter piece of the script' });
+    if (suggestion && !quote) return res.status(400).json({ error: 'Select the words you want to change' });
+    await editTask(req, res, (s) => {
+      if ((s.comments || []).length >= MAX_NOTES) return [400, `Up to ${MAX_NOTES} comments per script`];
+      if (suggestion) {
+        const found = findQuote(s.script, quote);
+        if (Array.isArray(found)) return found;
+      }
+      const comment = entry(who(req), {
+        text: body, quote, ...(suggestion && { suggestion }), versionId: text(req.body.versionId, 50) || currentVersion(s),
+      });
+      return { ...s, comments: [...(s.comments || []), comment] };
+    });
+  }));
+
+  // { apply: true } puts the change into the script and closes the comment;
+  // { resolved } only closes or reopens it.
+  app.put('/api/tracker/ideas/:id/subtasks/:subId/comments/:commentId', handle(async (req, res) => {
+    await editTask(req, res, (s, idea) => {
+      const comment = s.comments?.find(c => c.id === req.params.commentId);
+      if (!comment) return [404, 'Comment not found'];
+      const done = { by: who(req), at: new Date().toISOString() };
+      const close = resolved => s.comments.map(c => (c.id === comment.id ? { ...c, resolved } : c));
+      if (!req.body.apply) return { ...s, comments: close(req.body.resolved ? done : null) };
+
+      if (comment.resolved) return [409, 'This comment has already been reviewed'];
+      const replacement = typeof req.body.replacement === 'string' ? text(req.body.replacement, 2000) : comment.suggestion;
+      if (!comment.quote || typeof replacement !== 'string') return [400, 'This comment has no change to apply'];
+      const found = findQuote(s.script, comment.quote);
+      if (Array.isArray(found)) return found;
+      const script = s.script.slice(0, found.start) + replacement + s.script.slice(found.end);
+      if (script.length > 20000) return [400, 'The script would become too long'];
+      return {
+        ...s,
+        script,
+        versions: addVersion(s, script, done.by, idea.createdAt, { appliedFrom: comment.by }),
+        comments: close({ ...done, applied: true }),
+      };
+    });
+  }));
+
+  // Who has the review workspace open. Entries expire if the page just closes.
+  app.post('/api/tracker/ideas/:id/subtasks/:subId/presence', handle(async (req, res) => {
+    const name = who(req);
+    await editTask(req, res, (s) => {
+      const reviewing = Object.fromEntries(Object.entries(s.reviewing || {})
+        .filter(([other, at]) => other !== name && Date.now() - Date.parse(at) < PRESENT_MS));
+      if (name && req.body.active) reviewing[name] = new Date().toISOString();
+      return { ...s, reviewing };
     });
   }));
 

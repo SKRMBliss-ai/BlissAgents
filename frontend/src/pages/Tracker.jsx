@@ -1,5 +1,7 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { Plus, Trash2 } from 'lucide-react';
+import ScriptReview, { OverdueFlag, ReviewBadge, ReviewPriority, ReviewQueue } from './ScriptReview';
+import { activeReviewers, HANDOFF } from '../review';
 
 const API = import.meta.env.PROD ? '/api/tracker' : 'http://localhost:3001/api/tracker';
 // Large uploads and playback go straight to the function, past Hosting's time limit.
@@ -252,6 +254,44 @@ function PublishedLink({ value, onSave }) {
   );
 }
 
+function ReviewLink({ task, onOpen, onPriority }) {
+  const reviewers = activeReviewers(task);
+  const open = (task.comments || []).filter(c => !c.resolved).length;
+  // Once a script is recorded there is nothing left to chase.
+  const pending = task.stage === 'Script' || task.stage === 'Record';
+
+  return (
+    <div className="w-full space-y-1">
+      <div className="flex flex-wrap items-center gap-2">
+        <OverdueFlag task={task} />
+        {(pending || task.reviews?.length > 0) && <ReviewBadge task={task} />}
+        {pending && <ReviewPriority task={task} onChange={onPriority} />}
+        <button type="button" className={toggle} onClick={onOpen}>
+          Review script{open > 0 && ` · ${open} open comment${open > 1 ? 's' : ''}`}
+        </button>
+      </div>
+      {HANDOFF[task.stage] && (
+        <p className="text-xs text-gray-300">
+          With {task.assignee || 'nobody'} to {HANDOFF[task.stage].does}
+          {HANDOFF[task.stage].person && ` · next: ${HANDOFF[task.stage].person}`}
+        </p>
+      )}
+      {task.claudeLink || task.driveLink ? (
+        <p className="flex flex-wrap gap-3 text-xs">
+          {task.claudeLink && <a className="underline text-purple-300" href={task.claudeLink} target="_blank" rel="noreferrer">Claude project ↗</a>}
+          {task.driveLink && <a className="underline text-purple-300" href={task.driveLink} target="_blank" rel="noreferrer">Google Drive ↗</a>}
+        </p>
+      ) : null}
+      {(!task.claudeLink || !task.driveLink) && (
+        <button type="button" className="text-xs font-semibold text-amber-300" onClick={onOpen}>
+          Add {[!task.claudeLink && 'Claude project', !task.driveLink && 'Drive'].filter(Boolean).join(' and ')} link
+        </button>
+      )}
+      {reviewers.length > 0 && <p className="text-xs text-amber-300">● {reviewers.join(' and ')} reviewing now</p>}
+    </div>
+  );
+}
+
 function Footage({ task, actions }) {
   const [open, setOpen] = useState(task.stage === 'Raw' || task.stage === 'Review');
   const [sending, setSending] = useState(false);
@@ -449,6 +489,7 @@ function Tracker({ me }) {
   const [view, setView] = useState('daily');
   const [tag, setTag] = useState('');
   const [stageFilter, setStageFilter] = useState('');
+  const [reviewing, setReviewing] = useState(null);
   const today = toDay(new Date());
   const [day, setDay] = useState(today);
   const [newIdea, setNewIdea] = useState('');
@@ -458,7 +499,7 @@ function Tracker({ me }) {
       if (!res.ok) throw new Error();
       setIdeas((await res.json()).map(idea => ({
         ...idea,
-        subtasks: idea.subtasks.map(t => ({ ...t, status: OLD_STATUSES[t.status] || t.status, priority: t.priority || 'Medium', tags: t.tags || [] })),
+        subtasks: idea.subtasks.map(t => ({ ...t, createdAt: idea.createdAt, status: OLD_STATUSES[t.status] || t.status, priority: t.priority || 'Medium', tags: t.tags || [] })),
       })));
       setError('');
     } catch {
@@ -483,11 +524,13 @@ function Tracker({ me }) {
         headers: { 'Content-Type': 'application/json' },
         body: body ? JSON.stringify(body) : undefined,
       });
-      if (!res.ok) throw new Error();
+      await check(res);
       await load();
       return true;
-    } catch {
-      setError('That change was not saved. Please try again.');
+    } catch (e) {
+      // Refresh first (it clears the error), so a refused change shows the latest text.
+      await load();
+      setError(e.message || 'That change was not saved. Please try again.');
       return false;
     }
   };
@@ -530,9 +573,18 @@ function Tracker({ me }) {
     };
   };
 
+  const openReview = (ideaId, taskId) => setReviewing({ ideaId, taskId });
+
   const details = (ideaId, t) => (isFootage(t)
     ? <Footage task={t} actions={taskActions(ideaId, t.id)} />
-    : <Recording task={t} actions={taskActions(ideaId, t.id)} />);
+    : (
+      <>
+        {/* Only studio videos have stages, and only they have a script review. */}
+        {t.stage && <ReviewLink task={t} onOpen={() => openReview(ideaId, t.id)}
+          onPriority={reviewPriority => updateTask(ideaId, t.id, { reviewPriority })} />}
+        <Recording task={t} actions={taskActions(ideaId, t.id)} />
+      </>
+    ));
 
   const addIdea = async (e) => {
     e.preventDefault();
@@ -562,11 +614,34 @@ function Tracker({ me }) {
     .sort((a, b) => IDEA_STAGES.indexOf(ideaStage(a)) - IDEA_STAGES.indexOf(ideaStage(b)));
   const columns = [...PEOPLE, ''].filter(p => p || dayTasks.some(t => !t.assignee));
 
+  const reviewIdea = reviewing && ideas.find(i => i.id === reviewing.ideaId);
+  const reviewTask = reviewIdea?.subtasks.find(t => t.id === reviewing.taskId);
+
+  const reviewQueue = studio => (
+    <ReviewQueue
+      items={ideas.filter(i => i.studio && (!studio || i.studio === studio))
+        .flatMap(i => i.subtasks.filter(tagged).map(task => ({ ideaId: i.id, task, studio: i.studio })))}
+      onOpen={openReview}
+      onPriority={(ideaId, taskId, reviewPriority) => updateTask(ideaId, taskId, { reviewPriority })}
+    />
+  );
+
   const shiftDay = (n) => {
     const d = new Date(`${day}T12:00:00`);
     d.setDate(d.getDate() + n);
     setDay(toDay(d));
   };
+
+  if (reviewTask) {
+    return (
+      <div className="max-w-7xl mx-auto space-y-4">
+        {error && <p role="alert" className="text-sm text-red-300">{error}</p>}
+        <ScriptReview key={reviewTask.id} task={reviewTask} title={reviewTask.title} studio={reviewIdea.studio} me={me} people={PEOPLE} today={today}
+          api={api} path={`/ideas/${reviewing.ideaId}/subtasks/${reviewing.taskId}`} send={send} reload={load}
+          onClose={() => setReviewing(null)} />
+      </div>
+    );
+  }
 
   return (
     <div className={`${view === 'ideas' ? 'max-w-5xl' : 'max-w-7xl'} mx-auto space-y-6`}>
@@ -601,6 +676,8 @@ function Tracker({ me }) {
             <button className={field} onClick={() => shiftDay(1)}>Next</button>
             {day !== today && <button className={field} onClick={() => setDay(today)}>Today</button>}
           </div>
+
+          {reviewQueue()}
 
           <section className="rounded-2xl border border-red-400/40 bg-gray-950/60 p-4 space-y-2">
             <h2 className="font-bold">High priority, still open</h2>
@@ -658,6 +735,8 @@ function Tracker({ me }) {
           </div>
         </>
       )}
+
+      {board && BOARDS[board] === STUDIO_STAGES && reviewQueue(board)}
 
       {board && (
         <Board
