@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { Plus, Trash2 } from 'lucide-react';
+import CoursePipeline from './CoursePipeline';
 import ScriptReview, { OverdueFlag, ReviewBadge, ReviewPriority, ReviewQueue } from './ScriptReview';
 import { activeReviewers, HANDOFF } from '../review';
 
@@ -27,8 +28,11 @@ const FOOTAGE_STAGES = [
 const BOARDS = {
   'Soulful Mind Studio': STUDIO_STAGES,
   'Soulful Breath Studio': STUDIO_STAGES,
+  'Wisdom Untethered Course': STUDIO_STAGES,
   "Rashmi's Work": FOOTAGE_STAGES,
 };
+// The course is tracked as a question-by-question pipeline, not as columns.
+const COURSE = 'Wisdom Untethered Course';
 const STATUS_STYLE = {
   'Not started': 'bg-gray-700 text-white',
   'In progress': 'bg-amber-400 text-gray-950',
@@ -573,6 +577,24 @@ function Tracker({ me }) {
     };
   };
 
+  // A course question is only saved once there is something to record about it.
+  const saveLesson = async (lesson, patch) => {
+    if (lesson.task) return updateTask(lesson.ideaId, lesson.task.id, patch);
+    try {
+      const res = await fetch(`${api}/ideas`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ title: lesson.title, studio: COURSE, createdBy: me, date: '', script: patch.script }),
+      });
+      await check(res);
+      const idea = await res.json();
+      return updateTask(idea.id, idea.subtasks[0].id, patch);
+    } catch (e) {
+      setError(e.message || 'That change was not saved. Please try again.');
+      return false;
+    }
+  };
+
   const openReview = (ideaId, taskId) => setReviewing({ ideaId, taskId });
 
   const details = (ideaId, t) => (isFootage(t)
@@ -736,9 +758,18 @@ function Tracker({ me }) {
         </>
       )}
 
-      {board && BOARDS[board] === STUDIO_STAGES && reviewQueue(board)}
+      {board === COURSE && (
+        // The list is newest first, so reversed lets the oldest duplicate win.
+        <CoursePipeline
+          videos={ideas.filter(i => i.studio === COURSE && i.subtasks[0]).map(i => ({ ideaId: i.id, task: i.subtasks[0] })).reverse()}
+          onSave={saveLesson}
+          onReview={openReview}
+        />
+      )}
 
-      {board && (
+      {board && board !== COURSE && BOARDS[board] === STUDIO_STAGES && reviewQueue(board)}
+
+      {board && board !== COURSE && (
         <Board
           key={board}
           name={board}

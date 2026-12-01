@@ -52,8 +52,11 @@ const STUDIO_STAGES = ['Script', 'Record', 'Video', 'Published'];
 const BOARDS = {
   'Soulful Mind Studio': STUDIO_STAGES,
   'Soulful Breath Studio': STUDIO_STAGES,
+  'Wisdom Untethered Course': STUDIO_STAGES,
   "Rashmi's Work": ['Raw', 'Editing', 'Review', 'Approved'],
 };
+// One entry per course question, so adding one that exists returns it.
+const COURSE = 'Wisdom Untethered Course';
 const STAGE_OWNER = { Record: 'Sim', Video: 'Shruti', Raw: 'Rashmi', Editing: 'Shruti', Review: 'Rashmi' };
 const DONE_STAGES = ['Published', 'Approved'];
 
@@ -116,6 +119,7 @@ const subtaskPatch = (body = {}) => {
   if (PRIORITIES.includes(body.priority)) patch.priority = body.priority;
   if (Array.isArray(body.tags)) patch.tags = cleanTags(body.tags);
   if (REVIEW_PRIORITIES.includes(body.reviewPriority)) patch.reviewPriority = body.reviewPriority;
+  if (typeof body.scriptReady === 'boolean') patch.scriptReady = body.scriptReady;
   if (typeof body.script === 'string') patch.script = body.script.slice(0, 20000);
   if (typeof body.notes === 'string') patch.notes = body.notes.slice(0, 5000);
   if (body.link === '' || (typeof body.link === 'string' && /^https?:\/\/\S+$/.test(body.link.trim()))) {
@@ -169,6 +173,10 @@ const registerTracker = (app, store) => {
     if (!title) return res.status(400).json({ error: 'Title is required' });
     const createdBy = PEOPLE.includes(req.body.createdBy) ? req.body.createdBy : '';
     const studio = Object.hasOwn(BOARDS, req.body.studio) ? req.body.studio : '';
+    if (studio === COURSE) {
+      const existing = (await store.list()).find(i => i.studio === COURSE && i.title === title);
+      if (existing) return res.json(existing);
+    }
     // A board video is an idea holding the one task that moves through the stages.
     let subtasks = [];
     if (studio) {
