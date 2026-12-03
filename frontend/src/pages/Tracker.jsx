@@ -2,7 +2,7 @@ import React, { useState, useEffect, useCallback } from 'react';
 import { Plus, Trash2 } from 'lucide-react';
 import CoursePipeline from './CoursePipeline';
 import ScriptReview, { OverdueFlag, ReviewBadge, ReviewPriority, ReviewQueue } from './ScriptReview';
-import { activeReviewers, HANDOFF } from '../review';
+import { activeReviewers, HANDOFF, isOverdue, needsReview } from '../review';
 
 const API = import.meta.env.PROD ? '/api/tracker' : 'http://localhost:3001/api/tracker';
 // Large uploads and playback go straight to the function, past Hosting's time limit.
@@ -217,8 +217,8 @@ function VideoUpload({ label, video, onUpload }) {
   );
 }
 
-function Recording({ task, actions }) {
-  const [open, setOpen] = useState(false);
+function Recording({ task, actions, expanded }) {
+  const [open, setOpen] = useState(Boolean(expanded));
 
   return (
     <div className="w-full space-y-2">
@@ -229,7 +229,7 @@ function Recording({ task, actions }) {
       </button>
       {open && (
         <div className="space-y-2">
-          <SavedText label="Script" rows={6} placeholder="Type or paste the script to record"
+          <SavedText label="Script" rows={expanded ? 16 : 6} placeholder="Type or paste the script to record"
             value={task.script || ''} onSave={script => actions.update({ script })} />
           <VideoUpload label="the recording" video={task.recording} onUpload={(file, onProgress) => actions.upload(file, onProgress)} />
         </div>
@@ -328,60 +328,77 @@ function TaskTitle({ title, fallback, done }) {
 
 function QuickAdd({ person, onAdd }) {
   const [title, setTitle] = useState('');
+  const [busy, setBusy] = useState(false);
   const submit = async (e) => {
     e.preventDefault();
-    if (title.trim() && await onAdd(title)) setTitle('');
+    if (!title.trim() || busy) return;
+    setBusy(true);
+    if (await onAdd(title)) setTitle('');
+    setBusy(false);
   };
 
   return (
-    <form onSubmit={submit} className="flex gap-2">
-      <input aria-label={`New task for ${person}`} className={`${field} flex-1 min-w-0`} placeholder={`Add a task for ${person}`}
-        value={title} onChange={e => setTitle(e.target.value)} />
-      <button className={button}><Plus className="w-4 h-4" />Add</button>
+    <form onSubmit={submit}>
+      <input aria-label={`New task for ${person}`} className="w-full bg-transparent border-b border-gray-800 py-1.5 text-sm text-white placeholder-gray-500 focus:outline-none focus:border-purple-400"
+        placeholder="+ Add a task, then press Enter" value={title} readOnly={busy} onChange={e => setTitle(e.target.value)} />
     </form>
   );
 }
 
-// Daily cards show the essentials; everything else sits behind "More".
-function DailyCard({ task, day, onStatus, onPriority, onTags, onDelete, children }) {
-  const [more, setMore] = useState(false);
+// The words of a task, or the name of what it belongs to when it is only a web address.
+const taskName = (task) => {
+  const links = task.title.match(URL_PATTERN) || [];
+  return task.title.replace(URL_PATTERN, '').trim() || task.ideaTitle || (links[0] ? linkName(links[0]) : task.title);
+};
+
+// One line per task: tick it off, or click it for everything else.
+function TaskRow({ task, onToggle, onOpen }) {
   const done = task.status === 'Done';
-  const fromEarlier = task.date < day;
 
   return (
-    <div className="rounded-xl bg-gray-900 border border-gray-800 p-3 space-y-2">
-      <div className="flex items-start justify-between gap-2">
-        <TaskTitle title={task.title} fallback={task.ideaTitle} done={done} />
-        {onDelete && (
-          <button aria-label="Delete task" className="text-gray-500 hover:text-red-400 shrink-0" onClick={onDelete}>
-            <Trash2 className="w-4 h-4" />
-          </button>
+    <li className="flex items-start gap-3 py-2.5">
+      <input type="checkbox" aria-label={`Done: ${taskName(task)}`} checked={done} onChange={e => onToggle(e.target.checked)}
+        className="mt-1 h-4 w-4 shrink-0 accent-emerald-400" />
+      <button type="button" onClick={onOpen} className="min-w-0 flex-1 text-left hover:text-purple-200">
+        <span className={`block text-sm break-words ${done ? 'line-through text-gray-500' : ''}`}>{taskName(task)}</span>
+        {!done && (
+          <span className="mt-1 flex flex-wrap gap-1.5 empty:hidden">
+            {task.priority === 'High' && <span className="rounded-full bg-red-500/20 px-2 text-xs text-red-300">High</span>}
+            {task.status !== 'Not started' && <span className={`rounded-full px-2 text-xs ${STATUS_STYLE[task.status]}`}>{task.status}</span>}
+            {isOverdue(task) && <span className="rounded-full bg-red-600 px-2 text-xs font-semibold text-white">Review overdue</span>}
+          </span>
         )}
-      </div>
-      {(task.ideaTitle || fromEarlier || task.tags.length > 0) && (
-        <p className="text-xs text-gray-400 break-words">
-          {[task.title.replace(URL_PATTERN, '').trim() && task.ideaTitle, ...task.tags].filter(Boolean).join(' · ')}
-          {fromEarlier && <span className="text-amber-300"> · since {new Date(`${task.date}T12:00:00`).toLocaleDateString([], { day: 'numeric', month: 'short' })}</span>}
-        </p>
-      )}
-      <OverdueFlag task={task} />
-      <div className="flex flex-wrap items-center gap-2">
-        <StatusSelect value={task.status} onChange={onStatus} />
-        <PrioritySelect value={task.priority} onChange={onPriority} />
-        <button type="button" aria-expanded={more} className={`${toggle} ml-auto`} onClick={() => setMore(!more)}>{more ? 'Less' : 'More'}</button>
-      </div>
-      {more && (
-        <div className="space-y-2 border-t border-gray-800 pt-2">
-          <Tags tags={task.tags} onChange={onTags} />
-          {children}
+      </button>
+    </li>
+  );
+}
+
+// Closes only with the button, so a stray click cannot throw away a half-typed script.
+function TaskPanel({ task, onChange, onDelete, onClose, children }) {
+  return (
+    <div role="dialog" aria-modal="true" aria-label={taskName(task)} className="fixed inset-0 z-[60] flex justify-end bg-black/60">
+      <div className="h-full w-full max-w-xl overflow-y-auto border-l border-gray-800 bg-gray-900 p-5 space-y-4">
+        <div className="flex items-start justify-between gap-3">
+          <TaskTitle title={task.title} fallback={task.ideaTitle} />
+          <button type="button" className={field} onClick={onClose}>Close</button>
         </div>
-      )}
+        {task.ideaTitle && <p className="text-xs text-gray-400">{task.ideaTitle}</p>}
+        <div className="flex flex-wrap items-center gap-2">
+          <StatusSelect value={task.status} onChange={status => onChange({ status })} />
+          <PrioritySelect value={task.priority} onChange={priority => onChange({ priority })} />
+          <AssigneeSelect value={task.assignee} onChange={assignee => onChange({ assignee })} />
+          <input aria-label="Day" type="date" className={field} value={task.date} onChange={e => onChange({ date: e.target.value })} />
+        </div>
+        <Tags tags={task.tags} onChange={tags => onChange({ tags })} />
+        {children}
+        {onDelete && <button type="button" className="text-xs text-gray-500 hover:text-red-400" onClick={onDelete}>Delete task</button>}
+      </div>
     </div>
   );
 }
 
-function Footage({ task, actions }) {
-  const [open, setOpen] = useState(task.stage === 'Raw' || task.stage === 'Review');
+function Footage({ task, actions, expanded }) {
+  const [open, setOpen] = useState(expanded || task.stage === 'Raw' || task.stage === 'Review');
   const [sending, setSending] = useState(false);
   const images = task.images || [];
 
@@ -578,6 +595,8 @@ function Tracker({ me }) {
   const [tag, setTag] = useState('');
   const [stageFilter, setStageFilter] = useState('');
   const [reviewing, setReviewing] = useState(null);
+  const [openTask, setOpenTask] = useState(null);
+  const [showReviews, setShowReviews] = useState(false);
   const today = toDay(new Date());
   const [day, setDay] = useState(today);
   const [newIdea, setNewIdea] = useState('');
@@ -681,14 +700,14 @@ function Tracker({ me }) {
 
   const openReview = (ideaId, taskId) => setReviewing({ ideaId, taskId });
 
-  const details = (ideaId, t) => (isFootage(t)
-    ? <Footage task={t} actions={taskActions(ideaId, t.id)} />
+  const details = (ideaId, t, expanded) => (isFootage(t)
+    ? <Footage task={t} actions={taskActions(ideaId, t.id)} expanded={expanded} />
     : (
       <>
         {/* Only studio videos have stages, and only they have a script review. */}
         {t.stage && <ReviewLink task={t} onOpen={() => openReview(ideaId, t.id)}
           onPriority={reviewPriority => updateTask(ideaId, t.id, { reviewPriority })} />}
-        <Recording task={t} actions={taskActions(ideaId, t.id)} />
+        <Recording task={t} actions={taskActions(ideaId, t.id)} expanded={expanded} />
       </>
     ));
 
@@ -713,13 +732,15 @@ function Tracker({ me }) {
     .filter(t => t.date === day || (day === today && t.date && t.date < today && t.status !== 'Done'))
     .filter(tagged)
     .sort((a, b) => (a.status === 'Done') - (b.status === 'Done') || byPriority(a, b));
-  const urgent = tasks.filter(t => t.priority === 'High' && t.status !== 'Done')
-    .sort((a, b) => (a.date || '9999').localeCompare(b.date || '9999'));
   const shownIdeas = general
     .filter(i => !activeTag || i.subtasks.some(tagged))
     .filter(i => !stageFilter || ideaStage(i) === stageFilter)
     .sort((a, b) => IDEA_STAGES.indexOf(ideaStage(a)) - IDEA_STAGES.indexOf(ideaStage(b)));
-  const columns = [...PEOPLE, ''].filter(p => p || dayTasks.some(t => !t.assignee));
+  // Your own list comes first.
+  const columns = [me, ...PEOPLE.filter(p => p !== me), ''].filter(p => p || dayTasks.some(t => !t.assignee));
+  const panelTask = openTask && tasks.find(t => t.ideaId === openTask.ideaId && t.id === openTask.id);
+  const waiting = tasks.filter(t => needsReview(t));
+  const overdue = waiting.filter(isOverdue).length;
 
   const reviewIdea = reviewing && ideas.find(i => i.id === reviewing.ideaId);
   const reviewTask = reviewIdea?.subtasks.find(t => t.id === reviewing.taskId);
@@ -778,55 +799,57 @@ function Tracker({ me }) {
       {view === 'daily' && (
         <>
           <div className="flex flex-wrap items-center gap-2">
-            <button className={field} onClick={() => shiftDay(-1)}>Previous</button>
+            <button aria-label="Previous day" className={field} onClick={() => shiftDay(-1)}>‹</button>
             <input aria-label="Day" type="date" className={field} value={day} onChange={e => e.target.value && setDay(e.target.value)} />
-            <button className={field} onClick={() => shiftDay(1)}>Next</button>
+            <button aria-label="Next day" className={field} onClick={() => shiftDay(1)}>›</button>
             {day !== today && <button className={field} onClick={() => setDay(today)}>Today</button>}
+            {waiting.length > 0 && (
+              <button type="button" aria-expanded={showReviews} onClick={() => setShowReviews(!showReviews)}
+                className={`ml-auto rounded-lg px-3 py-1.5 text-sm font-semibold ${overdue ? 'bg-red-600 text-white' : 'bg-gray-800 text-gray-300'}`}>
+                {overdue ? `⚠ ${overdue} script${overdue > 1 ? 's' : ''} overdue for review` : `${waiting.length} script${waiting.length > 1 ? 's' : ''} to review`}
+              </button>
+            )}
           </div>
-
-          {reviewQueue()}
-
-          {urgent.length > 0 && (
-            <section className="rounded-2xl border border-red-400/40 bg-gray-950/60 p-4 space-y-2">
-              <h2 className="font-bold">High priority, still open</h2>
-              <ul className="grid gap-3 md:grid-cols-3">
-                {urgent.map(t => (
-                  <li key={t.id} className="min-w-0">
-                    <TaskTitle title={t.title} fallback={t.ideaTitle} />
-                    <p className="text-xs text-gray-400">{t.assignee || 'Nobody'} · {t.status}</p>
-                  </li>
-                ))}
-              </ul>
-            </section>
-          )}
+          {showReviews && reviewQueue()}
 
           <div className="grid gap-4 md:grid-cols-3 items-start">
             {columns.map(person => {
               const mine = dayTasks.filter(t => t.assignee === person);
+              const left = mine.filter(t => t.status !== 'Done').length;
               return (
-                <section key={person || 'none'} className="rounded-2xl border border-gray-800 bg-gray-950/60 p-4 space-y-3">
-                  <h2 className="flex justify-between font-bold">
+                <section key={person || 'none'} className="rounded-2xl bg-gray-950/60 p-4">
+                  <h2 className="flex items-baseline justify-between font-bold">
                     <span>{person || 'Unassigned'}</span>
-                    <span className="text-sm text-gray-400">{mine.filter(t => t.status === 'Done').length}/{mine.length} done</span>
+                    <span className="text-xs font-normal text-gray-500">{left ? `${left} to do` : mine.length ? 'All done' : ''}</span>
                   </h2>
                   {person && (
                     <QuickAdd person={person} onAdd={title => send('POST', '/ideas', { daily: true, title, assignee: person, date: day, createdBy: me })} />
                   )}
-                  {mine.length === 0 && <p className="text-sm text-gray-500">Nothing yet for this day.</p>}
-                  {mine.map(t => (
-                    <DailyCard key={t.id} task={t} day={day}
-                      // Finishing a carried-over task records it on the day it was done.
-                      onStatus={status => updateTask(t.ideaId, t.id, status === 'Done' && t.date < day ? { status, date: day } : { status })}
-                      onPriority={priority => updateTask(t.ideaId, t.id, { priority })}
-                      onTags={tags => updateTask(t.ideaId, t.id, { tags })}
-                      onDelete={t.daily ? () => window.confirm(`Delete "${t.title}"?`) && send('DELETE', `/ideas/${t.ideaId}`) : undefined}>
-                      {details(t.ideaId, t)}
-                    </DailyCard>
-                  ))}
+                  <ul className="divide-y divide-gray-800">
+                    {mine.map(t => (
+                      <TaskRow key={t.id} task={t}
+                        // Finishing a carried-over task records it on the day it was done.
+                        onToggle={done => updateTask(t.ideaId, t.id, done
+                          ? (t.date < day ? { status: 'Done', date: day } : { status: 'Done' })
+                          : { status: 'Not started' })}
+                        onOpen={() => setOpenTask({ ideaId: t.ideaId, id: t.id })} />
+                    ))}
+                  </ul>
                 </section>
               );
             })}
           </div>
+
+          {panelTask && (
+            <TaskPanel key={panelTask.id} task={panelTask}
+              onChange={patch => updateTask(panelTask.ideaId, panelTask.id, patch)}
+              onDelete={panelTask.daily ? async () => {
+                if (window.confirm(`Delete "${panelTask.title}"?`) && await send('DELETE', `/ideas/${panelTask.ideaId}`)) setOpenTask(null);
+              } : undefined}
+              onClose={() => setOpenTask(null)}>
+              {details(panelTask.ideaId, panelTask, true)}
+            </TaskPanel>
+          )}
         </>
       )}
 
