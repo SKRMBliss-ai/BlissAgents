@@ -45,7 +45,7 @@ const PRIORITIES = ['High', 'Medium', 'Low'];
 const PRIORITY_STYLE = {
   High: 'border-red-400 text-red-300',
   Medium: 'border-gray-700 text-gray-300',
-  Low: 'border-gray-800 text-gray-500',
+  Low: 'border-gray-700 text-gray-400',
 };
 const COMMON_TAGS = ['#script', '#videorecord'];
 // How far an idea has got, worked out from its sub-tasks.
@@ -292,6 +292,90 @@ function ReviewLink({ task, onOpen, onPriority }) {
         </button>
       )}
       {reviewers.length > 0 && <p className="text-xs text-amber-300">● {reviewers.join(' and ')} reviewing now</p>}
+    </div>
+  );
+}
+
+const URL_PATTERN = /https?:\/\/\S+/g;
+
+// A short, readable name for a web address: the file name if it has one, else the site.
+const linkName = (link) => {
+  try {
+    const url = new URL(link);
+    const last = decodeURIComponent(url.pathname.split('/').filter(Boolean).pop() || '');
+    return /\.[a-z0-9]{2,4}$/i.test(last) ? last : url.hostname.replace(/^www\./, '');
+  } catch {
+    return 'Link';
+  }
+};
+
+// Web addresses in a title become short links, so the words stay readable. A title
+// that is only an address takes the name of what it belongs to.
+function TaskTitle({ title, fallback, done }) {
+  const links = title.match(URL_PATTERN) || [];
+  const words = title.replace(URL_PATTERN, '').trim() || fallback || (links[0] ? linkName(links[0]) : title);
+  return (
+    <div className="min-w-0 space-y-0.5">
+      <p className={`text-sm font-semibold break-words ${done ? 'line-through text-gray-500' : ''}`}>{words}</p>
+      {links.map(link => (
+        <a key={link} href={link} title={link} target="_blank" rel="noreferrer" className="block truncate text-xs text-purple-300 underline">
+          {linkName(link)} ↗
+        </a>
+      ))}
+    </div>
+  );
+}
+
+function QuickAdd({ person, onAdd }) {
+  const [title, setTitle] = useState('');
+  const submit = async (e) => {
+    e.preventDefault();
+    if (title.trim() && await onAdd(title)) setTitle('');
+  };
+
+  return (
+    <form onSubmit={submit} className="flex gap-2">
+      <input aria-label={`New task for ${person}`} className={`${field} flex-1 min-w-0`} placeholder={`Add a task for ${person}`}
+        value={title} onChange={e => setTitle(e.target.value)} />
+      <button className={button}><Plus className="w-4 h-4" />Add</button>
+    </form>
+  );
+}
+
+// Daily cards show the essentials; everything else sits behind "More".
+function DailyCard({ task, day, onStatus, onPriority, onTags, onDelete, children }) {
+  const [more, setMore] = useState(false);
+  const done = task.status === 'Done';
+  const fromEarlier = task.date < day;
+
+  return (
+    <div className="rounded-xl bg-gray-900 border border-gray-800 p-3 space-y-2">
+      <div className="flex items-start justify-between gap-2">
+        <TaskTitle title={task.title} fallback={task.ideaTitle} done={done} />
+        {onDelete && (
+          <button aria-label="Delete task" className="text-gray-500 hover:text-red-400 shrink-0" onClick={onDelete}>
+            <Trash2 className="w-4 h-4" />
+          </button>
+        )}
+      </div>
+      {(task.ideaTitle || fromEarlier || task.tags.length > 0) && (
+        <p className="text-xs text-gray-400 break-words">
+          {[task.title.replace(URL_PATTERN, '').trim() && task.ideaTitle, ...task.tags].filter(Boolean).join(' · ')}
+          {fromEarlier && <span className="text-amber-300"> · since {new Date(`${task.date}T12:00:00`).toLocaleDateString([], { day: 'numeric', month: 'short' })}</span>}
+        </p>
+      )}
+      <OverdueFlag task={task} />
+      <div className="flex flex-wrap items-center gap-2">
+        <StatusSelect value={task.status} onChange={onStatus} />
+        <PrioritySelect value={task.priority} onChange={onPriority} />
+        <button type="button" aria-expanded={more} className={`${toggle} ml-auto`} onClick={() => setMore(!more)}>{more ? 'Less' : 'More'}</button>
+      </div>
+      {more && (
+        <div className="space-y-2 border-t border-gray-800 pt-2">
+          <Tags tags={task.tags} onChange={onTags} />
+          {children}
+        </div>
+      )}
     </div>
   );
 }
@@ -615,9 +699,10 @@ function Tracker({ me }) {
   };
 
   const tasks = ideas.flatMap(i => i.subtasks.map(t => ({
-    ...t, ideaId: i.id, ideaTitle: i.studio ? `${i.studio} · ${BOARDS[i.studio]?.find(s => s.id === t.stage)?.label}` : i.title,
+    ...t, ideaId: i.id, daily: Boolean(i.daily),
+    ideaTitle: i.studio ? `${i.studio} · ${BOARDS[i.studio]?.find(s => s.id === t.stage)?.label}` : i.daily ? '' : i.title,
   })));
-  const general = ideas.filter(i => !i.studio);
+  const general = ideas.filter(i => !i.studio && !i.daily);
   const board = Object.hasOwn(BOARDS, view) ? view : null;
   // Unfinished work from earlier days carries over into today's list.
   const allTags = [...new Set(tasks.flatMap(t => t.tags))].sort();
@@ -701,28 +786,19 @@ function Tracker({ me }) {
 
           {reviewQueue()}
 
-          <section className="rounded-2xl border border-red-400/40 bg-gray-950/60 p-4 space-y-2">
-            <h2 className="font-bold">High priority, still open</h2>
-            <div className="grid gap-3 md:grid-cols-3">
-              {PEOPLE.map(person => {
-                const list = urgent.filter(t => t.assignee === person);
-                return (
-                  <div key={person} className="space-y-1 min-w-0">
-                    <h3 className="text-sm font-semibold text-gray-300">{person}</h3>
-                    {list.length === 0 && <p className="text-sm text-gray-500">No high priority task.</p>}
-                    <ul className="space-y-1">
-                      {list.map(t => (
-                        <li key={t.id} className="text-sm break-words">
-                          {t.title}
-                          <span className="block text-xs text-gray-400">{t.status}{t.date && ` · ${t.date}`} · {t.ideaTitle}</span>
-                        </li>
-                      ))}
-                    </ul>
-                  </div>
-                );
-              })}
-            </div>
-          </section>
+          {urgent.length > 0 && (
+            <section className="rounded-2xl border border-red-400/40 bg-gray-950/60 p-4 space-y-2">
+              <h2 className="font-bold">High priority, still open</h2>
+              <ul className="grid gap-3 md:grid-cols-3">
+                {urgent.map(t => (
+                  <li key={t.id} className="min-w-0">
+                    <TaskTitle title={t.title} fallback={t.ideaTitle} />
+                    <p className="text-xs text-gray-400">{t.assignee || 'Nobody'} · {t.status}</p>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
 
           <div className="grid gap-4 md:grid-cols-3 items-start">
             {columns.map(person => {
@@ -733,23 +809,19 @@ function Tracker({ me }) {
                     <span>{person || 'Unassigned'}</span>
                     <span className="text-sm text-gray-400">{mine.filter(t => t.status === 'Done').length}/{mine.length} done</span>
                   </h2>
-                  {mine.length === 0 && <p className="text-sm text-gray-500">Nothing assigned for this day.</p>}
+                  {person && (
+                    <QuickAdd person={person} onAdd={title => send('POST', '/ideas', { daily: true, title, assignee: person, date: day, createdBy: me })} />
+                  )}
+                  {mine.length === 0 && <p className="text-sm text-gray-500">Nothing yet for this day.</p>}
                   {mine.map(t => (
-                    <div key={t.id} className="rounded-xl bg-gray-900 border border-gray-800 p-3 space-y-2">
-                      <p className={`text-sm ${t.status === 'Done' ? 'line-through text-gray-500' : ''}`}>{t.title}</p>
-                      <p className="text-xs text-gray-400">
-                        {t.ideaTitle}
-                        {t.date < day && <span className="text-amber-300"> · carried over from {t.date}</span>}
-                      </p>
-                      <div className="flex flex-wrap gap-2">
-                        <StatusSelect value={t.status} onChange={status =>
-                          // Finishing a carried-over task records it on the day it was done.
-                          updateTask(t.ideaId, t.id, status === 'Done' && t.date < day ? { status, date: day } : { status })} />
-                        <PrioritySelect value={t.priority} onChange={priority => updateTask(t.ideaId, t.id, { priority })} />
-                      </div>
-                      <Tags tags={t.tags} onChange={tags => updateTask(t.ideaId, t.id, { tags })} />
+                    <DailyCard key={t.id} task={t} day={day}
+                      // Finishing a carried-over task records it on the day it was done.
+                      onStatus={status => updateTask(t.ideaId, t.id, status === 'Done' && t.date < day ? { status, date: day } : { status })}
+                      onPriority={priority => updateTask(t.ideaId, t.id, { priority })}
+                      onTags={tags => updateTask(t.ideaId, t.id, { tags })}
+                      onDelete={t.daily ? () => window.confirm(`Delete "${t.title}"?`) && send('DELETE', `/ideas/${t.ideaId}`) : undefined}>
                       {details(t.ideaId, t)}
-                    </div>
+                    </DailyCard>
                   ))}
                 </section>
               );
@@ -819,7 +891,7 @@ function Tracker({ me }) {
 
               {idea.subtasks.map(t => (
                 <div key={t.id} className="flex flex-wrap items-center gap-2">
-                  <span className={`flex-1 min-w-48 text-sm ${t.status === 'Done' ? 'line-through text-gray-500' : ''}`}>{t.title}</span>
+                  <div className="flex-1 min-w-48"><TaskTitle title={t.title} done={t.status === 'Done'} /></div>
                   <AssigneeSelect value={t.assignee} onChange={assignee => updateTask(idea.id, t.id, { assignee })} />
                   <input aria-label="Day" type="date" className={field} value={t.date} onChange={e => updateTask(idea.id, t.id, { date: e.target.value })} />
                   <StatusSelect value={t.status} onChange={status => updateTask(idea.id, t.id, { status })} />

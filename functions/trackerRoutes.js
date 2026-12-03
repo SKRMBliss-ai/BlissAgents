@@ -177,6 +177,15 @@ const registerTracker = (app, store) => {
       const existing = (await store.list()).find(i => i.studio === COURSE && i.title === title);
       if (existing) return res.json(existing);
     }
+    // A task added straight onto the Daily list. It needs a holder, but is not an idea.
+    if (req.body.daily === true) {
+      const { assignee = createdBy, date = '', priority = 'Medium' } = subtaskPatch(req.body);
+      const named = splitTags(title);
+      return res.status(201).json(await store.create({
+        title: named.title, studio: '', daily: true, createdBy, createdAt: new Date().toISOString(),
+        subtasks: [{ id: crypto.randomUUID(), title: named.title, tags: named.tags, assignee, date, priority, status: 'Not started' }],
+      }));
+    }
     // A board video is an idea holding the one task that moves through the stages.
     let subtasks = [];
     if (studio) {
