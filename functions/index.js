@@ -54,56 +54,6 @@ const enrichProspect = async (openai, prospect) => {
       aiHelpers.draftEmail(openai, draftArgs),
       aiHelpers.draftMessage(openai, draftArgs),
     ]);
-    let prototypeImageUrl = prospect.prototypeImageUrl;
-    if (!prototypeImageUrl && prospect.businessName) {
-      try {
-        const crypto = require('crypto');
-        const promptText = `Modern clean 2D mobile app UI screen design for "${prospect.businessName}", flat UI vector design, modern Figma user interface mockup, dark mode aesthetic with colorful cards, icons, clean typography, navigation bar, serene wellness app UI, high quality digital screen mockup, no physical phone device, no hands, no 3d background, no studio photo, flat 2D screenshot`;
-
-        // Try flux first for high quality graphics, then fall back to turbo
-        const MIN_IMAGE_BYTES = 15000; // anything below 15 KB is a blank/error placeholder
-        const seed = Math.floor(Math.random() * 99999);
-        const models = ['flux', 'turbo'];
-        let fileBuffer = null;
-        let contentType = 'image/jpeg';
-
-        for (const model of models) {
-          const genUrl = `https://image.pollinations.ai/prompt/${encodeURIComponent(promptText)}?width=768&height=1024&nologo=true&model=${model}&seed=${seed}&enhance=true`;
-          console.log(`[auto-mockup] Trying model=${model} seed=${seed} for "${prospect.businessName}"`);
-          let imgRes;
-          try {
-            imgRes = await fetch(genUrl, { signal: AbortSignal.timeout ? AbortSignal.timeout(30000) : undefined });
-          } catch (fetchErr) {
-            console.warn(`[auto-mockup] fetch error with model=${model}:`, fetchErr.message);
-            continue;
-          }
-          if (!imgRes.ok) { console.warn(`[auto-mockup] HTTP ${imgRes.status} with model=${model}`); continue; }
-          const ct = imgRes.headers.get('content-type') || '';
-          if (!ct.startsWith('image/')) { console.warn(`[auto-mockup] Non-image content-type "${ct}" with model=${model}, skipping`); continue; }
-          const buf = Buffer.from(await imgRes.arrayBuffer());
-          if (buf.length < MIN_IMAGE_BYTES) {
-            console.warn(`[auto-mockup] Image too small (${buf.length} bytes) with model=${model} — likely blank, trying next model`);
-            continue;
-          }
-          fileBuffer = buf;
-          contentType = ct.split(';')[0].trim() || 'image/jpeg';
-          console.log(`[auto-mockup] Got valid image ${buf.length} bytes with model=${model}`);
-          break;
-        }
-
-        if (fileBuffer) {
-          // Store as base64 data URI directly in Firestore — no Firebase Storage needed.
-          const mimeForData = contentType || 'image/jpeg';
-          prototypeImageUrl = `data:${mimeForData};base64,${fileBuffer.toString('base64')}`;
-          console.log(`[auto-mockup] Saved mockup for "${prospect.businessName}" as base64 data URI (${fileBuffer.length} bytes)`);
-        } else {
-          console.warn(`[auto-mockup] All models returned blank images for "${prospect.businessName}" — skipping mockup`);
-        }
-      } catch (e) {
-        console.error(`[auto-mockup] Failed to generate mockup for "${prospect.businessName}":`, e.message);
-      }
-    }
-
     return {
       digitalGaps: gaps.digitalGaps, recommendedService: gaps.recommendedService,
       draftEmailSubject: email.subject, draftEmailBody: email.body,
@@ -116,7 +66,6 @@ const enrichProspect = async (openai, prospect) => {
       feelingsCourseAffiliateFit: gaps.feelingsCourseAffiliateFit ?? null,
       feelingsCourseAffiliateReason: gaps.feelingsCourseAffiliateReason || null,
       mindGymAppReason: gaps.mindGymAppReason || null,
-      prototypeImageUrl: prototypeImageUrl || null,
     };
   } catch (error) {
     console.error(`[auto-enrich] Failed for "${prospect.businessName}":`, error.message);
@@ -275,48 +224,6 @@ app.post('/api/outreach/prospects/:id/research', async (req, res) => {
   }
 });
 
-app.post('/api/outreach/remake-all-mockups', async (req, res) => {
-  try {
-    const prospects = await store.loadProspects();
-    const crypto = require('crypto');
-    let count = 0;
-    for (const p of prospects) {
-      if (!p.businessName) continue;
-      const promptText = `Modern clean 2D mobile app UI screen design for "${p.businessName}", flat UI vector design, modern Figma user interface mockup, dark mode aesthetic with colorful cards, icons, clean typography, navigation bar, serene wellness app UI, high quality digital screen mockup, no physical phone device, no hands, no 3d background, no studio photo, flat 2D screenshot`;
-      const MIN_IMAGE_BYTES = 15000;
-      const seed = Math.floor(Math.random() * 99999);
-      const models = ['flux', 'turbo'];
-      let fileBuffer = null;
-      let contentType = 'image/jpeg';
-      for (const model of models) {
-        const genUrl = `https://image.pollinations.ai/prompt/${encodeURIComponent(promptText)}?width=768&height=1024&nologo=true&model=${model}&seed=${seed}&enhance=true`;
-        try {
-          const imgRes = await fetch(genUrl);
-          if (!imgRes.ok) continue;
-          const ct = imgRes.headers.get('content-type') || '';
-          if (!ct.startsWith('image/')) continue;
-          const buf = Buffer.from(await imgRes.arrayBuffer());
-          if (buf.length < MIN_IMAGE_BYTES) continue;
-          fileBuffer = buf;
-          contentType = ct.split(';')[0].trim() || 'image/jpeg';
-          break;
-        } catch (e) {}
-      }
-      if (fileBuffer) {
-        const mimeForData = contentType || 'image/jpeg';
-        // Store as base64 data URI directly in Firestore — no Firebase Storage needed.
-        const prototypeImageUrl = `data:${mimeForData};base64,${fileBuffer.toString('base64')}`;
-        await store.updateProspect(p.id, { prototypeImageUrl });
-        count++;
-      }
-    }
-    res.json({ message: `Successfully remade mockups for ${count} prospects`, count });
-  } catch (error) {
-    console.error('remake-all-mockups error:', error);
-    res.status(500).json({ error: error.message });
-  }
-});
-
 app.post('/api/outreach/suggest-gaps', async (req, res) => {
   if (!HAS_AI_KEY) return res.status(500).json({ error: 'No AI API key configured (set GEMINI_API_KEY or GROQ_API_KEY secret)' });
   try {
@@ -399,7 +306,7 @@ app.post('/api/outreach/send-email', async (req, res) => {
     if (!prospect.email) return res.status(400).json({ error: 'Prospect has no email address' });
 
     const trackingUrl = `https://bliss-agents-outreach.web.app/api/outreach/track-open/${prospectId}`;
-    await emailSender.sendEmail({ to: prospect.email, subject, body, fromName: 'Shruti & Smriti | SKRM Bliss AI', trackingUrl, prototypeImageUrl: prospect.prototypeImageUrl });
+    await emailSender.sendEmail({ to: prospect.email, subject, body, fromName: 'Shruti & Smriti | SKRM Bliss AI', trackingUrl });
 
     const today = new Date().toISOString().slice(0, 10);
     const followUpDate = new Date();
@@ -423,32 +330,7 @@ app.post('/api/outreach/send-email', async (req, res) => {
   }
 });
 
-app.get('/api/outreach/prospects/:id/image-prompt', async (req, res) => {
-  if (!HAS_AI_KEY) return res.status(500).json({ error: 'No AI API key configured (set GEMINI_API_KEY or GROQ_API_KEY secret)' });
-  try {
-    const prospect = await store.getProspect(req.params.id);
-    if (!prospect) return res.status(404).json({ error: 'Prospect not found' });
-    const prompt = await aiHelpers.generateImagePrompt(getOpenAI(), {
-      businessName: prospect.businessName,
-      businessType: prospect.businessType,
-      recommendedService: prospect.recommendedService,
-      mindGymAppProduct: prospect.mindGymAppProduct,
-      mindGymAppPotential: prospect.mindGymAppPotential,
-      research: prospect.research,
-      notes: prospect.notes,
-    });
-    res.json({ prompt });
-  } catch (error) {
-    console.error('image-prompt error:', error);
-    res.status(500).json({ error: error.message });
-  }
-});
-
-
-// A visual mockup of the idea being pitched (e.g. a phone mockup of a
-// "[Business] Mind Gym" app screen), generated externally and attached here
-// before the draft is approved/sent — not every prospect gets one, so this
-// is a manual, opt-in step rather than something the AI draft flow triggers.
+// Reads one uploaded file from a multipart request.
 //
 // multer's usual req.pipe(busboy) approach doesn't work here: the Functions
 // Framework already drains the request into req.rawBody before Express
@@ -466,35 +348,6 @@ const parseSingleFileUpload = (req) => new Promise((resolve, reject) => {
   busboy.on('finish', () => resolve(result));
   busboy.on('error', reject);
   busboy.end(req.rawBody);
-});
-
-app.post('/api/outreach/prospects/:id/prototype-image', async (req, res) => {
-  try {
-    const file = await parseSingleFileUpload(req);
-    if (!file) return res.status(400).json({ error: 'No image file provided' });
-    if (!file.mimetype.startsWith('image/')) return res.status(400).json({ error: 'File must be an image' });
-
-    const prospect = await store.getProspect(req.params.id);
-    if (!prospect) return res.status(404).json({ error: 'Prospect not found' });
-
-    // Store as base64 data URI directly in Firestore — no Firebase Storage needed.
-    const url = `data:${file.mimetype};base64,${file.buffer.toString('base64')}`;
-    const updated = await store.updateProspect(req.params.id, { prototypeImageUrl: url });
-    res.json(updated);
-  } catch (error) {
-    console.error('prototype-image upload error:', error);
-    res.status(500).json({ error: error.message });
-  }
-});
-
-app.delete('/api/outreach/prospects/:id/prototype-image', async (req, res) => {
-  try {
-    const updated = await store.updateProspect(req.params.id, { prototypeImageUrl: admin.firestore.FieldValue.delete() });
-    res.json(updated);
-  } catch (error) {
-    console.error('prototype-image delete error:', error);
-    res.status(500).json({ error: error.message });
-  }
 });
 
 // Shared, non-prospect-specific email assets (e.g. the signature banner
@@ -871,11 +724,7 @@ const sendApprovedBatch = async ({ force = false } = {}) => {
     .map(p => ({ prospect: p, kind: 'promo', queuedAt: p.promoApprovedAt || '' }));
   const queue = [...initialItems, ...followUpItems, ...promoItems]
     .sort((a, b) => {
-      // 1. Mockup attachments ALWAYS get priority #1 at the top of the queue
-      const hasMockupA = Boolean(a.prospect.prototypeImageUrl);
-      const hasMockupB = Boolean(b.prospect.prototypeImageUrl);
-      if (hasMockupA !== hasMockupB) return hasMockupA ? -1 : 1;
-      // 2. Otherwise sort FCFS by approval timestamp
+      // First come, first served, by approval time
       return a.queuedAt.localeCompare(b.queuedAt);
     })
     .slice(0, batchSize);
@@ -887,8 +736,7 @@ const sendApprovedBatch = async ({ force = false } = {}) => {
       const trackingUrl = `https://bliss-agents-outreach.web.app/api/outreach/track-open/${prospect.id}`;
       const subject = kind === 'initial' ? prospect.draftEmailSubject : kind === 'followup' ? prospect.followUpEmailSubject : prospect.promoEmailSubject;
       const body = kind === 'initial' ? prospect.draftEmailBody : kind === 'followup' ? prospect.followUpEmailBody : prospect.promoEmailBody;
-      const prototypeImageUrl = prospect.prototypeImageUrl;
-      await emailSender.sendEmail({ to: prospect.email, subject, body, fromName: 'Shruti & Smriti | SKRM Bliss AI', trackingUrl, prototypeImageUrl });
+      await emailSender.sendEmail({ to: prospect.email, subject, body, fromName: 'Shruti & Smriti | SKRM Bliss AI', trackingUrl });
 
       if (kind === 'initial') {
         const followUpDate = new Date();

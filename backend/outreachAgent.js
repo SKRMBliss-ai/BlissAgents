@@ -165,7 +165,10 @@ const RESOURCE_LINKS = `
 - MindGym (structured mind-training practice for personal growth, emotional resilience, self-awareness, daily mental habits): https://www.skrmblissai.in/mindgym — relevant where the recipient or the people they serve would benefit from mind training: coaches, wellness/spiritual practitioners, therapists, leaders, or anyone doing personal-development-adjacent work; also employee/student wellbeing contexts.
 - Feelings & Emotion Course (structured course on understanding feelings, emotions, and responding rather than reacting): https://www.skrmblissai.in/feelingsandemotioncourse — relevant for therapists, counsellors, coaches, educators, schools, HR/employee-wellbeing programs, community or women's groups, or any organization whose work is fundamentally about people.
 - Tiny Kids Transformations (live 3-day weekend Zoom sessions helping children understand their feelings, emotions, and thoughts): https://www.skrmblissai.in/tiny-kids-transformations — relevant for schools, tuition/coaching centers, parenting communities, children's organizations, family businesses, or anyone whose audience includes children or parents.
-- Soulful Intelligence Studio (YouTube — Smriti's free content on feelings, emotions, thoughts, and self-awareness): https://www.youtube.com/@SoulfulIntelligenceStudio?sub_confirmation=1 — a low-commitment, free way for anyone touched by presence/mindfulness/inner-growth themes to get to know Smriti's work; a safe default mention when a specific course doesn't quite fit but the theme still resonates.
+- Soulful Mind Studio (YouTube — Smriti's free content on feelings, emotions, thoughts, and self-awareness): https://www.youtube.com/@soulfulmindstudiio?sub_confirmation=1 — a low-commitment, free way for anyone touched by presence/mindfulness/inner-growth themes to get to know Smriti's work; a safe default mention when a specific course doesn't quite fit but the theme still resonates.
+- The Meditation Course (our flagship course for training focus and a calm mind step by step, part of Adult Mind Gym): https://www.skrmblissai.in/meditation-course — fits wellness, yoga and fitness studios, therapists, counsellors, coaches, retreat centres, clinics, HR and employee-wellbeing teams, schools and colleges (for teachers or students), and mindfulness or productivity creators. Mention it as something the people THEY serve may value, or as a way to deepen their own practice.
+- Meditation Music (tracks for calm, sleep and deep practice): https://www.skrmblissai.in/meditation-music — fits spas, massage and wellness centres, yoga and pilates studios, hotels, resorts and homestays, salons and clinics (a calm atmosphere for guests and clients), sleep and wellness creators, and therapists.
+- Mantras (sacred Indian mantras with the Sanskrit, the meaning and a mala counter): https://www.skrmblissai.in/mantras — fits yoga and ashram-style centres, Ayurveda and Indian wellness businesses, devotional and spiritual creators, and communities or audiences of Indian heritage. Only where it feels culturally natural for the recipient; otherwise leave it out.
 `;
 
 // Cross-sell reasoning framework — thought through silently, never included
@@ -327,7 +330,7 @@ Contact person: ${contactPerson || 'the owner'}
 Rules:
 - Salutation: "Hi [FirstName]," if a real contact person name was given, otherwise "Hi there,".
 - Briefly acknowledge we wrote before, in passing, without repeating what that email said.
-- Mention ONLY ONE of the resources above — whichever has the most plausible, organic fit for this recipient (e.g. Tiny Kids Transformations for a children's educator or family-facing business; the Feelings & Emotion Course or MindGym for a therapist, coach, or wellness practitioner; Soulful Intelligence Studio for anyone whose work touches presence or inner growth). If none feels like a genuine fit for this business, connect it more broadly — the shared thread between building technology and building human awareness — rather than forcing a specific resource that doesn't fit.
+- Mention ONLY ONE of the resources above — whichever has the most plausible, organic fit for this recipient (e.g. Tiny Kids Transformations for a children's educator or family-facing business; the Feelings & Emotion Course or MindGym for a therapist, coach, or wellness practitioner; Soulful Mind Studio for anyone whose work touches presence or inner growth). If none feels like a genuine fit for this business, connect it more broadly — the shared thread between building technology and building human awareness — rather than forcing a specific resource that doesn't fit.
 - Include that one resource's link naturally in a sentence, not as a bare pasted URL with no context.
 - Warm, low-key, personal tone — like telling a friend about something you're proud of, not marketing copy. No superlatives, no urgency language ("limited time", "don't miss out").
 - End warmly and low-pressure. This is the LAST line of your response — do NOT add a sign-off after it; that's added automatically afterward.
@@ -465,8 +468,8 @@ Agency Context / Research: ${research || 'Influencer and YouTube marketing agenc
 Key Requirements:
 - Sender intro: We are Shruti & Smriti (Twin Souls), digital product creators and software developers with 20+ years of tech and product experience.
 - Links must be embedded markdown links with bold labels:
-  🌟 **About Us (Twin Souls)**: [skrmblissai.in/twinsouls](https://www.skrmblissai.in/twinsouls)
-  🎬 **YouTube Channel**: [@SoulfulIntelligenceStudio](https://www.youtube.com/@SoulfulIntelligenceStudio?sub_confirmation=1)
+  🌟 **About Us (Twin Souls)**: [skrmblissai.in/about-us](https://www.skrmblissai.in/about-us)
+  🎬 **YouTube Channel**: [@soulfulmindstudiio](https://www.youtube.com/@soulfulmindstudiio?sub_confirmation=1)
   📱 **MindGym Daily Practice App**: [skrmblissai.in/mindgym](https://www.skrmblissai.in/mindgym)
   ✨ **Feelings & Emotion Course**: [skrmblissai.in/feelingsandemotioncourse](https://www.skrmblissai.in/feelingsandemotioncourse)
 - Bullet points must be bolded with clean spacing:
@@ -480,7 +483,7 @@ Key Requirements:
   Warm regards,
   Shruti & Smriti (Twin Souls)
   SKRM Bliss AI
-  🌐 **Portfolio**: [skrmblissai.in/twinsouls](https://www.skrmblissai.in/twinsouls)
+  🌐 **Portfolio**: [skrmblissai.in/about-us](https://www.skrmblissai.in/about-us)
   💬 **WhatsApp**: [+91 82175 81238](https://wa.me/918217581238)
 
 Return ONLY a JSON object: { "subject": "...", "body": "..." }.
@@ -499,8 +502,8 @@ Structure and Formatting Rules:
 1. Salutation: "Hi [FirstName]," if a real name exists, otherwise "Hi there,".
 2. Sender intro: We are Shruti & Smriti (Twin Souls), digital product creators and software developers with 20+ years of tech and product experience.
 3. Embedded Links (MANDATORY: use bold label + embedded markdown link):
-   🌟 **About Us (Twin Souls)**: [skrmblissai.in/twinsouls](https://www.skrmblissai.in/twinsouls)
-   🎬 **YouTube Channel**: [@SoulfulIntelligenceStudio](https://www.youtube.com/@SoulfulIntelligenceStudio?sub_confirmation=1)
+   🌟 **About Us (Twin Souls)**: [skrmblissai.in/about-us](https://www.skrmblissai.in/about-us)
+   🎬 **YouTube Channel**: [@soulfulmindstudiio](https://www.youtube.com/@soulfulmindstudiio?sub_confirmation=1)
    📱 **MindGym Daily Practice App**: [skrmblissai.in/mindgym](https://www.skrmblissai.in/mindgym)
    ✨ **Feelings & Emotion Course**: [skrmblissai.in/feelingsandemotioncourse](https://www.skrmblissai.in/feelingsandemotioncourse)
 
@@ -518,7 +521,7 @@ Structure and Formatting Rules:
    Warm regards,
    Shruti & Smriti (Twin Souls)
    SKRM Bliss AI
-   🌐 **Portfolio**: [skrmblissai.in/twinsouls](https://www.skrmblissai.in/twinsouls)
+   🌐 **Portfolio**: [skrmblissai.in/about-us](https://www.skrmblissai.in/about-us)
    💬 **WhatsApp**: [+91 82175 81238](https://wa.me/918217581238)
 
 Return ONLY a JSON object: { "subject": "...", "body": "..." }.
@@ -569,63 +572,6 @@ const draftPromoEmail = async (openai, { businessName, businessType, contactPers
   return { ...result, body: result.body + emailFooter() };
 };
 
-const imagePromptPrompt = ({ businessName, businessType, recommendedService, mindGymAppProduct, mindGymAppPotential, research, notes }) => {
-  const isCreatorOrAgency = ['Meditation & Mindfulness YouTuber', 'Mental Health & Wellness Creator', 'Creator / Influencer Agency', 'Course Affiliate & Community'].includes(businessType);
-  if (isCreatorOrAgency) {
-    return `Write a concise, ready-to-use image generation prompt (for DALL-E 3 / Midjourney / ChatGPT) to create a luxury 16:9 marketing collaboration flyer and partner overview card for ${businessName} (${businessType}).
-The flyer must visually showcase:
-1. Top emblem: 'Soulful Intelligence Studio - Creator Collaboration & Partnership'
-2. Three horizontal cards:
-   - 'YouTube Co-Creation & Conversation' (Witness Consciousness, Presence, Emotional Patterns)
-   - 'MindGym Daily Practice App' (Serene meditation exercises, mind training)
-   - '30%-40% Course Affiliate Revenue Share' (Feelings & Emotion Course)
-3. Footer banner: 'Twin Souls: Shruti & Smriti · www.skrmblissai.in/twinsouls · WhatsApp: +91 82175 81238'
-Visual style: 16:9 widescreen landscape, deep obsidian dark slate background, warm 24k metallic gold borders, soft golden bokeh glow, clean typography, luxury spiritual and executive aesthetic, no people.
-Return ONLY the prompt text, nothing else.`;
-  }
-  return `
-You are helping create a visual mockup prompt for an AI image generator (ChatGPT / DALL-E 3 / Midjourney).
-
-The mockup is a one-off visual of a digital product idea being pitched to a business via cold email — something like a phone screen showing a branded app, or a website hero section — to help them picture what's being suggested. It will be attached to the email as an optional teaser image.
-
-Business: ${businessName} (${businessType})
-Notes / location info: ${notes || 'none'}
-Suggested idea / recommended service: ${recommendedService || 'digital product or app'}
-${mindGymAppPotential >= 3 && mindGymAppProduct ? `Custom branded app angle: a version of ${mindGymAppProduct} branded for this business` : ''}
-${research ? `Research notes (use any relevant details for specificity): ${research}` : ''}
-
-CRITICAL LOCAL LANGUAGE & LEGIBILITY MANDATE FOR THE UI MOCKUP IMAGE PROMPT:
-- Determine the prospect's native local language from their location, city, country, website, or research notes (e.g. Vietnamese for Vietnam/Saigon, French for France, German for Germany, Spanish for Spain, Arabic for Middle East/UAE/Saudi, Japanese for Japan, Portuguese for Brazil, etc.).
-- EXCEPTION: For prospects in India or native English-speaking countries (UK, US, Canada, Australia, NZ, Ireland, Singapore), use ENGLISH for all UI text on the screen.
-- FOR ALL OTHER INTERNATIONAL PROSPECTS (e.g. Vietnam, France, Germany, Spain, Saudi Arabia, UAE, Switzerland, Japan, etc.): Explicitly instruct the AI image generator that ALL visible text labels, titles, headers, banner headlines, buttons, and bottom navigation tab items ON THE PHONE/DEVICE SCREEN MUST BE WRITTEN IN THE PROSPECT'S LOCAL LANGUAGE!
-- In your prompt text, provide 3-4 specific, 100% grammatically correct translated text examples in that local language for the device screen UI (for example, for an Arabic cafe app mockup: specify app title "آرت هاوس كافيه", main headline "اطلب الآن عبر التطبيق", primary action button "احجز طاولة الآن", and bottom tabs "الرئيسية", "القائمة", "الحجز").
-- MUST INCLUDE TEXT QUALITY REQUIREMENT: Explicitly instruct in the generated prompt that "All visible UI text labels on the phone screen must be crystal clear, perfectly legible, 100% grammatically correct, accurately spelled in authentic native local copy, and formatted as sharp modern app UI typography (zero gibberish, blurred characters, or floating nonsense symbols)."
-
-Write ONE ready-to-use image generation prompt (2-4 sentences, plain English instructions for DALL-E/Midjourney). The prompt must:
-- Describe a clean, professional mobile phone mockup showing a high-end UI screen relevant to this business and idea
-- Name the business in the UI (e.g. "${businessName}" or authentic local language title)
-- Explicitly specify that all screen titles, navigation headers, buttons, and taglines ARE RENDERED IN THE PROSPECT'S LOCAL LANGUAGE (with 3-4 explicit translated text examples that look like authentic, real mobile app copy)
-- Include the explicit rule: "Ensure all UI text on the screen is crystal clear, perfectly legible, 100% grammatically correct, accurately spelled, and visually formatted as an authentic, high-end production mobile app interface."
-- Specify a visual style: clean, minimal, warm, modern app UI, soft tones, white or cream background, product photography style
-- NOT describe anything photorealistic with people — just the device/screen mockup itself
-- Be ready to paste directly into ChatGPT or Midjourney with no editing needed
-
-Return ONLY the prompt text, nothing else.
-`;
-};
-
-const generateImagePrompt = async (openai, { businessName, businessType, recommendedService, mindGymAppProduct, mindGymAppPotential, research, notes }) => {
-  const completion = await withRetry(() => openai.chat.completions.create({
-    model: AI_MODEL,
-    messages: [
-      { role: 'system', content: 'You write concise, ready-to-use image generation prompts with local language UI text specs. Return only the prompt text.' },
-      { role: 'user', content: imagePromptPrompt({ businessName, businessType, recommendedService, mindGymAppProduct, mindGymAppPotential, research, notes }) },
-    ],
-    temperature: 0.7,
-  }));
-  return completion.choices[0].message.content.trim();
-};
-
 module.exports = {
   loadProspects,
   saveProspects,
@@ -638,7 +584,6 @@ module.exports = {
   draftEmail,
   draftFollowUpEmail,
   draftPromoEmail,
-  generateImagePrompt,
   withRetry,
   STATUSES,
 };

@@ -623,7 +623,7 @@ app.post('/api/outreach/send-email', async (req, res) => {
     // Points at the deployed function even for locally-sent emails, since a
     // recipient's mail client can't reach localhost to load the pixel.
     const trackingUrl = `https://bliss-agents-outreach.web.app/api/outreach/track-open/${prospectId}`;
-    await emailSender.sendEmail({ to: prospect.email, subject, body, fromName: 'Shruti & Smriti | SKRM Bliss AI', trackingUrl, prototypeImageUrl: prospect.prototypeImageUrl });
+    await emailSender.sendEmail({ to: prospect.email, subject, body, fromName: 'Shruti & Smriti | SKRM Bliss AI', trackingUrl });
 
     const today = new Date().toISOString().slice(0, 10);
     const followUpDate = new Date();
@@ -644,30 +644,6 @@ app.post('/api/outreach/send-email', async (req, res) => {
     res.json({ message: 'Email sent', prospect });
   } catch (error) {
     console.error('send-email error:', error);
-    res.status(500).json({ error: error.message });
-  }
-});
-
-app.get('/api/outreach/prospects/:id/image-prompt', async (req, res) => {
-  if (!HAS_AI_KEY) {
-    return res.status(500).json({ error: 'No AI API key configured (set GEMINI_API_KEY or GROQ_API_KEY in backend/.env)' });
-  }
-  try {
-    const prospects = outreachAgent.loadProspects();
-    const prospect = prospects.find(p => p.id === req.params.id);
-    if (!prospect) return res.status(404).json({ error: 'Prospect not found' });
-    const prompt = await outreachAgent.generateImagePrompt(openai, {
-      businessName: prospect.businessName,
-      businessType: prospect.businessType,
-      recommendedService: prospect.recommendedService,
-      mindGymAppProduct: prospect.mindGymAppProduct,
-      mindGymAppPotential: prospect.mindGymAppPotential,
-      research: prospect.research,
-      notes: prospect.notes,
-    });
-    res.json({ prompt });
-  } catch (error) {
-    console.error('image-prompt error:', error);
     res.status(500).json({ error: error.message });
   }
 });
@@ -1009,11 +985,7 @@ const sendApprovedBatch = async ({ force = false } = {}) => {
     .map(p => ({ prospect: p, kind: 'promo', queuedAt: p.promoApprovedAt || '' }));
   const queue = [...initialItems, ...followUpItems, ...promoItems]
     .sort((a, b) => {
-      // 1. Mockup attachments ALWAYS get priority #1 at the top of the queue
-      const hasMockupA = Boolean(a.prospect.prototypeImageUrl);
-      const hasMockupB = Boolean(b.prospect.prototypeImageUrl);
-      if (hasMockupA !== hasMockupB) return hasMockupA ? -1 : 1;
-      // 2. Otherwise sort FCFS by approval timestamp
+      // First come, first served, by approval time
       return a.queuedAt.localeCompare(b.queuedAt);
     })
     .slice(0, batchSize);
@@ -1025,8 +997,7 @@ const sendApprovedBatch = async ({ force = false } = {}) => {
       const trackingUrl = `https://bliss-agents-outreach.web.app/api/outreach/track-open/${prospect.id}`;
       const subject = kind === 'initial' ? prospect.draftEmailSubject : kind === 'followup' ? prospect.followUpEmailSubject : prospect.promoEmailSubject;
       const body = kind === 'initial' ? prospect.draftEmailBody : kind === 'followup' ? prospect.followUpEmailBody : prospect.promoEmailBody;
-      const prototypeImageUrl = kind === 'initial' ? prospect.prototypeImageUrl : undefined;
-      await emailSender.sendEmail({ to: prospect.email, subject, body, fromName: 'Shruti & Smriti | SKRM Bliss AI', trackingUrl, prototypeImageUrl });
+      await emailSender.sendEmail({ to: prospect.email, subject, body, fromName: 'Shruti & Smriti | SKRM Bliss AI', trackingUrl });
 
       if (kind === 'initial') {
         const followUpDate = new Date();

@@ -15,15 +15,15 @@ const formatMarkdownLinksAndBold = (markdown) => {
   // Replace links with proper bold titles & embedded markdown links
   text = text
     .replace(/(?:🌟\s*)?(?:About Us\s*\(Twin Souls\)|Twin Souls Portfolio|About Us):\s*https?:\/\/[^\s\n]+/gi,
-      '🌟 **About Us (Twin Souls)**: [skrmblissai.in/twinsouls](https://www.skrmblissai.in/twinsouls)')
+      '🌟 **About Us (Twin Souls)**: [skrmblissai.in/about-us](https://www.skrmblissai.in/about-us)')
     .replace(/(?:🎬\s*)?(?:YouTube Channel|YouTube|Our YouTube Channel|Channel):\s*https?:\/\/[^\s\n]+/gi,
-      '🎬 **YouTube Channel**: [@SoulfulIntelligenceStudio](https://www.youtube.com/@SoulfulIntelligenceStudio?sub_confirmation=1)')
+      '🎬 **YouTube Channel**: [@soulfulmindstudiio](https://www.youtube.com/@soulfulmindstudiio?sub_confirmation=1)')
     .replace(/(?:📱\s*)?(?:MindGym Daily Practice App|MindGym App|MindGym):\s*https?:\/\/[^\s\n]+/gi,
       '📱 **MindGym Daily Practice App**: [skrmblissai.in/mindgym](https://www.skrmblissai.in/mindgym)')
     .replace(/(?:✨\s*)?(?:Feelings & Emotion Course|Feelings & Emotions Course|Emotion Course):\s*https?:\/\/[^\s\n]+/gi,
       '✨ **Feelings & Emotion Course**: [skrmblissai.in/feelingsandemotioncourse](https://www.skrmblissai.in/feelingsandemotioncourse)')
     .replace(/(?:🌐\s*)?(?:Portfolio):\s*https?:\/\/[^\s\n]+/gi,
-      '🌐 **Portfolio**: [skrmblissai.in/twinsouls](https://www.skrmblissai.in/twinsouls)')
+      '🌐 **Portfolio**: [skrmblissai.in/about-us](https://www.skrmblissai.in/about-us)')
     .replace(/(?:💬\s*)?(?:WhatsApp):\s*(?:https?:\/\/wa\.me\/\d+|\+91[0-9\s-]+|[0-9]{10})/gi,
       '💬 **WhatsApp**: [+91 82175 81238](https://wa.me/918217581238)');
 
@@ -50,7 +50,7 @@ const formatMarkdownLinksAndBold = (markdown) => {
   return text;
 };
 
-const markdownToHtml = (markdown, prototypeImageUrl = null) => {
+const markdownToHtml = (markdown) => {
   if (!markdown) return '';
 
   const formatted = formatMarkdownLinksAndBold(markdown);
@@ -87,21 +87,6 @@ const markdownToHtml = (markdown, prototypeImageUrl = null) => {
     })
     .filter(Boolean);
 
-  if (prototypeImageUrl) {
-    const imgHtml = prototypeImageBlock(prototypeImageUrl);
-    let insertIdx = blocks.length;
-    const signOffIdx = blocks.findIndex(b => /Warm regards|Best regards|Warmly|Shruti &amp; Smriti|Shruti & Smriti/i.test(b));
-    if (signOffIdx > 0) {
-      const prevBlock = blocks[signOffIdx - 1];
-      if (/Would you be open|we'd love to|feel free|let us know|short conversation|brief conversation|\?/i.test(prevBlock)) {
-        insertIdx = signOffIdx - 1;
-      } else {
-        insertIdx = signOffIdx;
-      }
-    }
-    blocks.splice(insertIdx, 0, imgHtml);
-  }
-
   const paragraphs = blocks.join('\n');
   return `<div style="font-family: Arial, Helvetica, sans-serif; font-size: 15px; line-height: 1.75; color: #2B2620;">${paragraphs}</div>`;
 };
@@ -125,7 +110,7 @@ const signatureBanner = () => `
     <table role="presentation" cellpadding="0" cellspacing="0" border="0" align="center" width="100%" style="max-width:560px;margin:0 auto 20px;">
       <tr>
         <td style="border-radius:12px;border:1px solid rgba(193,121,58,0.3);overflow:hidden;">
-          <a href="https://www.youtube.com/@SoulfulIntelligenceStudio?sub_confirmation=1" target="_blank" style="text-decoration:none;">
+          <a href="https://www.youtube.com/@soulfulmindstudiio?sub_confirmation=1" target="_blank" style="text-decoration:none;">
             <img src="https://firebasestorage.googleapis.com/v0/b/bliss-agents-outreach.firebasestorage.app/o/email-assets%2Fsignature-banner.png?alt=media&amp;token=74f9195a-d929-49c1-8610-a98664d98091" alt="Shruti &amp; Smriti — Take what you need. Give what you can. Everything here is offered pay-what-you-feel. — The Soulful Intelligence promise" width="560" style="display:block;width:100%;max-width:560px;height:auto;border-radius:12px;" />
           </a>
         </td>
@@ -156,25 +141,16 @@ const qrCodesBanner = () => `
       </tr>
     </table>`;
 
-// A one-off visual mockup of the idea being pitched (e.g. "[Business] Mind
-// Gym" app screen), attached per-prospect from the outreach UI — optional,
-// so most emails render with no gap here at all.
-const prototypeImageBlock = (url) => url ? `
-    <div style="margin:24px 0;text-align:center;">
-      <img src="${url}" alt="A look at what we had in mind" width="496" style="display:block;width:100%;max-width:496px;height:auto;margin:0 auto;border-radius:12px;border:1px solid #e3d2b3;" />
-    </div>` : '';
-
-const wrapInBrandedTemplate = (bodyHtml, prototypeImageUrl) => `
+const wrapInBrandedTemplate = (bodyHtml) => `
 <div style="background:#f5ead9;padding:24px 12px;font-family:Georgia,'Times New Roman',serif;">
   <div style="max-width:560px;margin:0 auto;background:#faf1e2;border:1px solid #e3d2b3;border-radius:16px;padding:32px;">
     <div style="text-align:center;margin-bottom:20px;">
-      <a href="https://www.youtube.com/@SoulfulIntelligenceStudio?sub_confirmation=1" target="_blank" style="text-decoration:none;">
+      <a href="https://www.youtube.com/@soulfulmindstudiio?sub_confirmation=1" target="_blank" style="text-decoration:none;">
         <img src="https://firebasestorage.googleapis.com/v0/b/awakened-path-2026.firebasestorage.app/o/Dashboard%2FImages%2FSILogoLight.png?alt=media" alt="Soulful Intelligence Studio" width="64" height="64" style="display:block;width:64px;height:64px;margin:0 auto 10px;border-radius:50%;" />
         <span style="display:inline-block;background:#f3ddb9;color:#c1793a;font-size:11px;font-weight:bold;letter-spacing:1px;text-transform:uppercase;padding:4px 12px;border-radius:999px;">${EMAIL_HEADER_BADGE}</span>
       </a>
     </div>
     ${bodyHtml}
-    ${prototypeImageBlock(prototypeImageUrl)}
     <div style="margin-top:28px;padding-top:16px;border-top:1px solid #e3d2b3;text-align:center;">
       ${signatureBanner()}
       ${qrCodesBanner()}
@@ -183,8 +159,13 @@ const wrapInBrandedTemplate = (bodyHtml, prototypeImageUrl) => `
         <a href="https://wa.me/918217581238" style="color:#c1793a;text-decoration:none;">WhatsApp: +91 82175 81238</a>
       </p>
       <p style="font-size:10px;color:rgba(43,38,32,0.65);margin:8px 0 0;line-height:1.8;font-family:Arial,sans-serif;">
-        By <a href="https://www.skrmblissai.in/twinsouls" style="color:#c1793a;text-decoration:none;">Twin Souls</a> &nbsp;&middot;&nbsp;
-        <a href="https://www.youtube.com/@SoulfulIntelligenceStudio?sub_confirmation=1" style="color:#c1793a;text-decoration:underline;font-weight:bold;">Soulful Intelligence Studio</a>
+        By <a href="https://www.skrmblissai.in/about-us" style="color:#c1793a;text-decoration:none;">Twin Souls</a> &nbsp;&middot;&nbsp;
+        <a href="https://www.youtube.com/@soulfulmindstudiio?sub_confirmation=1" style="color:#c1793a;text-decoration:underline;font-weight:bold;">Soulful Mind Studio</a>
+      </p>
+      <p style="font-size:10px;color:rgba(43,38,32,0.65);margin:8px 0 0;line-height:1.8;font-family:Arial,sans-serif;">
+        <a href="https://www.skrmblissai.in/meditation-course" style="color:rgba(43,38,32,0.65);text-decoration:none;">Meditation Course</a> &nbsp;&middot;&nbsp;
+        <a href="https://www.skrmblissai.in/meditation-music" style="color:rgba(43,38,32,0.65);text-decoration:none;">Meditation Music</a> &nbsp;&middot;&nbsp;
+        <a href="https://www.skrmblissai.in/mantras" style="color:rgba(43,38,32,0.65);text-decoration:none;">Mantras</a>
       </p>
     </div>
   </div>
@@ -205,12 +186,16 @@ const getTransporter = () => nodemailer.createTransport({
   tls: { rejectUnauthorized: false },
 });
 
-const sendEmail = async ({ to, subject, body, fromName, trackingUrl, prototypeImageUrl }) => {
+// Drafts written before the YouTube channel was renamed still carry the old handle.
+const withCurrentChannel = (text) => text.replace(/@Soulful(?:IntelligenceStudio|MindStudio)(?![A-Za-z])/g, '@soulfulmindstudiio');
+
+const sendEmail = async ({ to, subject, body, fromName, trackingUrl }) => {
+  body = withCurrentChannel(body);
   const transporter = getTransporter();
   await transporter.verify();
 
   const fromAddress = (process.env.EMAIL_USER || '').trim();
-  const templated = wrapInBrandedTemplate(markdownToHtml(body), prototypeImageUrl);
+  const templated = wrapInBrandedTemplate(markdownToHtml(body));
   const html = trackingUrl ? templated + trackingPixelTag(trackingUrl) : templated;
 
   const mailOptions = {
@@ -222,23 +207,6 @@ const sendEmail = async ({ to, subject, body, fromName, trackingUrl, prototypeIm
     html,
     text: formatMarkdownLinksAndBold(body),
   };
-
-  if (prototypeImageUrl && typeof prototypeImageUrl === 'string' && prototypeImageUrl.trim()) {
-    const dataUriMatch = prototypeImageUrl.trim().match(/^data:([^;]+);base64,(.+)$/s);
-    if (dataUriMatch) {
-      mailOptions.attachments = [{
-        filename: 'prototype-preview.png',
-        content: dataUriMatch[2],
-        encoding: 'base64',
-        contentType: dataUriMatch[1] || 'image/png',
-      }];
-    } else {
-      mailOptions.attachments = [{
-        filename: 'prototype-preview.png',
-        path: prototypeImageUrl.trim(),
-      }];
-    }
-  }
 
   const info = await transporter.sendMail(mailOptions);
   if (info && info.messageId) {

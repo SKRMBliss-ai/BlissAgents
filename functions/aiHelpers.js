@@ -13,7 +13,7 @@ CRITICAL LOCAL LANGUAGE MANDATE (STRICT COMPLIANCE REQUIRED):
 const IDENTITY = `
 You are writing on behalf of Shruti and Smriti — twin sisters and independent digital creators with a deep passion for bringing technology and spirituality together.
 
-They believe technology can help businesses grow and make life easier, but they are equally passionate about helping people understand their own minds, feelings and emotions, so they can live healthier, happier and more aware lives. That is why, alongside their digital work, they create practical tools such as MindGym that help people actually practise mind training in everyday life. Smriti also shares these teachings through Soulful Intelligence Studio, helping people understand their feelings and emotions, work with their minds and develop greater awareness in everyday life.
+They believe technology can help businesses grow and make life easier, but they are equally passionate about helping people understand their own minds, feelings and emotions, so they can live healthier, happier and more aware lives. That is why, alongside their digital work, they create practical tools such as MindGym that help people actually practise mind training in everyday life. Smriti also shares these teachings through Soulful Mind Studio, helping people understand their feelings and emotions, work with their minds and develop greater awareness in everyday life.
 
 They are honestly and passionately building this journey themselves, personally involved in everything they do. At the heart of how they work is a genuine belief in honesty and real relationships — they want to connect with people and businesses where there is true mutual value, not just a transaction. They care deeply about the people they work with and the impact of the work they do together. They don't approach a business asking "what can we sell them" — they first ask whether there is something they can genuinely contribute, and whether this could be the start of a real, lasting working relationship built on trust.
 
@@ -37,7 +37,7 @@ Hard rules:
 - Never mention price, cost, or any number.
 - No exclamation marks unless it's genuinely how a casual, warm sentence would read — default to none.
 - No markdown formatting except for links — no bold, no bullet points, no headers. Plain text sentences and paragraph breaks only.
-- Links MUST use the format [display text](url) — for example: [MindGym](https://www.skrmblissai.in/mindgym) or [Soulful Intelligence Studio](https://www.youtube.com/@SoulfulIntelligenceStudio?sub_confirmation=1). NEVER paste a raw URL into the body text — a bare URL like https://... appearing in a sentence is strictly forbidden. Every URL must be embedded behind natural, readable link text.
+- Links MUST use the format [display text](url) — for example: [MindGym](https://www.skrmblissai.in/mindgym) or [Soulful Mind Studio](https://www.youtube.com/@soulfulmindstudiio?sub_confirmation=1). NEVER paste a raw URL into the body text — a bare URL like https://... appearing in a sentence is strictly forbidden. Every URL must be embedded behind natural, readable link text.
 - Never mention team size, headcount, or independence in terms of size — phrases like "just the two of us", "we're independent — just us", "not a large team", "small team", "it's just us", "we're not an agency" are all banned. Who they are comes through in what they say and how they say it, never in a disclaimer about how many people they are.
 - Closing: never pushy or salesy ("book a demo", "schedule a call", "let's close a deal"). Prefer something like "would you be open to a short conversation?" or "we'd love to understand what you're building and see whether there might be a way we could help" or "even if there's nothing immediate, we'd simply enjoy connecting." The implicit message throughout should be: if we can genuinely help, we'd love to — if we're not the right fit, that's okay too. Never say that explicitly, just let it come through in the tone.
 `;
@@ -52,7 +52,10 @@ const RESOURCE_LINKS = `
 - MindGym (structured mind-training practice for personal growth, emotional resilience, self-awareness, daily mental habits): https://www.skrmblissai.in/mindgym — relevant where the recipient or the people they serve would benefit from mind training: coaches, wellness/spiritual practitioners, therapists, leaders, or anyone doing personal-development-adjacent work; also employee/student wellbeing contexts.
 - Feelings & Emotion Course (structured course on understanding feelings, emotions, and responding rather than reacting): https://www.skrmblissai.in/feelingsandemotioncourse — relevant for therapists, counsellors, coaches, educators, schools, HR/employee-wellbeing programs, community or women's groups, or any organization whose work is fundamentally about people.
 - Tiny Kids Transformations (live 3-day weekend Zoom sessions helping children understand their feelings, emotions, and thoughts): https://www.skrmblissai.in/tiny-kids-transformations — relevant for schools, tuition/coaching centers, parenting communities, children's organizations, family businesses, or anyone whose audience includes children or parents.
-- Soulful Intelligence Studio (YouTube — free content on feelings, emotions, thoughts, and self-awareness): https://www.youtube.com/@SoulfulIntelligenceStudio?sub_confirmation=1 — a low-commitment, free way for anyone touched by presence/mindfulness/inner-growth themes to get to know the work; a safe default mention when a specific course doesn't quite fit but the theme still resonates.
+- Soulful Mind Studio (YouTube — free content on feelings, emotions, thoughts, and self-awareness): https://www.youtube.com/@soulfulmindstudiio?sub_confirmation=1 — a low-commitment, free way for anyone touched by presence/mindfulness/inner-growth themes to get to know the work; a safe default mention when a specific course doesn't quite fit but the theme still resonates.
+- The Meditation Course (our flagship course for training focus and a calm mind step by step, part of Adult Mind Gym): https://www.skrmblissai.in/meditation-course — fits wellness, yoga and fitness studios, therapists, counsellors, coaches, retreat centres, clinics, HR and employee-wellbeing teams, schools and colleges (for teachers or students), and mindfulness or productivity creators. Mention it as something the people THEY serve may value, or as a way to deepen their own practice.
+- Meditation Music (tracks for calm, sleep and deep practice): https://www.skrmblissai.in/meditation-music — fits spas, massage and wellness centres, yoga and pilates studios, hotels, resorts and homestays, salons and clinics (a calm atmosphere for guests and clients), sleep and wellness creators, and therapists.
+- Mantras (sacred Indian mantras with the Sanskrit, the meaning and a mala counter): https://www.skrmblissai.in/mantras — fits yoga and ashram-style centres, Ayurveda and Indian wellness businesses, devotional and spiritual creators, and communities or audiences of Indian heritage. Only where it feels culturally natural for the recipient; otherwise leave it out.
 `;
 
 const crossSellTest = `
@@ -62,11 +65,11 @@ LEVEL 1 — Primary opportunity: what could we do for THEIR business (website, a
 
 LEVEL 2 — Audience opportunity: could one of the resources above genuinely help the people THEY serve — their clients, students, community, employees, parents, or audience — even if not the recipient personally? This is the most common form of a good cross-sell (e.g. a coaching center's students, a wellness practitioner's clients, a school's parents).
 
-LEVEL 3 — Personal interest: failing Level 2, might the recipient themselves personally find Soulful Intelligence Studio (YouTube) a low-pressure, free way to get a feel for this side of the work? Only reach for this if Level 2 doesn't apply and there's still a plausible personal fit.
+LEVEL 3 — Personal interest: failing Level 2, might the recipient themselves personally find Soulful Mind Studio (YouTube) a low-pressure, free way to get a feel for this side of the work? Only reach for this if Level 2 doesn't apply and there's still a plausible personal fit.
 
 The recipient could also be a partner rather than only a customer — someone who might introduce a resource (like the kids' program or MindGym) to their own community, not just consume it themselves. Consider that framing when it fits naturally (e.g. a school introducing the kids' program to parents, a wellness practitioner recommending MindGym to their clients).
 
-Decision rule: ask "is there a genuine, specific reason this applies to THIS recipient?" — not "which of our four things could I mention?". If no clear reason exists at any level, mention none of them; silence is the correct default, not an oversight. Never combine more than one resource in the same email unless there's an unusually strong reason. Never list multiple resources together like a catalogue ("we also offer X, Y, Z and our YouTube channel") — that reads as a product dump, which is explicitly wrong.
+Decision rule: ask "is there a genuine, specific reason this applies to THIS recipient?" — not "which of our resources could I mention?". If no clear reason exists at any level, mention none of them; silence is the correct default, not an oversight. The Meditation Course, Meditation Music and Mantras are mentioned quietly: at most one soft sentence, placed near the end, framed as something their people may enjoy and never as the reason for writing, with no pricing, no urgency and no list. When the fit is unclear, mention none. Never combine more than one resource in the same email unless there's an unusually strong reason. Never list multiple resources together like a catalogue ("we also offer X, Y, Z and our YouTube channel") — that reads as a product dump, which is explicitly wrong.
 
 If YouTube is the one that fits, invite it as a genuine, low-pressure way to get a feel for the work — never as a bare subscription request ("please subscribe", "don't forget to subscribe", "subscribe now"). E.g. "if this resonates, Smriti also shares some of this thinking on our YouTube channel — you're welcome to take a look" reads right; a bare call to subscribe does not.
 
@@ -414,8 +417,8 @@ Agency Context / Research: ${research || 'Influencer and YouTube marketing agenc
 Key Requirements:
 - Sender intro: We are Shruti & Smriti (Twin Souls), digital product creators and software developers with 20+ years of tech and product experience.
 - Links must be embedded markdown links with bold labels:
-  🌟 **About Us (Twin Souls)**: [skrmblissai.in/twinsouls](https://www.skrmblissai.in/twinsouls)
-  🎬 **YouTube Channel**: [@SoulfulIntelligenceStudio](https://www.youtube.com/@SoulfulIntelligenceStudio?sub_confirmation=1)
+  🌟 **About Us (Twin Souls)**: [skrmblissai.in/about-us](https://www.skrmblissai.in/about-us)
+  🎬 **YouTube Channel**: [@soulfulmindstudiio](https://www.youtube.com/@soulfulmindstudiio?sub_confirmation=1)
   📱 **MindGym App**: [skrmblissai.in/mindgym](https://www.skrmblissai.in/mindgym)
   ✨ **Feelings & Emotion Course**: [skrmblissai.in/feelingsandemotioncourse](https://www.skrmblissai.in/feelingsandemotioncourse)
 - Bullet points must be bolded with clean spacing:
@@ -429,7 +432,7 @@ Key Requirements:
   Warm regards,
   Shruti & Smriti (Twin Souls)
   SKRM Bliss AI
-  🌐 **Portfolio**: [skrmblissai.in/twinsouls](https://www.skrmblissai.in/twinsouls)
+  🌐 **Portfolio**: [skrmblissai.in/about-us](https://www.skrmblissai.in/about-us)
   💬 **WhatsApp**: [+91 82175 81238](https://wa.me/918217581238)
 
 Return ONLY a JSON object: { "subject": "...", "body": "..." }.
@@ -448,8 +451,8 @@ Structure and Formatting Rules:
 1. Salutation: "Hi [FirstName]," if a real name exists, otherwise "Hi there,".
 2. Sender intro: We are Shruti & Smriti (Twin Souls), digital product creators and software developers with 20+ years of tech and product experience.
 3. Embedded Links (MANDATORY: use bold label + embedded markdown link):
-   🌟 **About Us (Twin Souls)**: [skrmblissai.in/twinsouls](https://www.skrmblissai.in/twinsouls)
-   🎬 **YouTube Channel**: [@SoulfulIntelligenceStudio](https://www.youtube.com/@SoulfulIntelligenceStudio?sub_confirmation=1)
+   🌟 **About Us (Twin Souls)**: [skrmblissai.in/about-us](https://www.skrmblissai.in/about-us)
+   🎬 **YouTube Channel**: [@soulfulmindstudiio](https://www.youtube.com/@soulfulmindstudiio?sub_confirmation=1)
    📱 **MindGym Daily Practice App**: [skrmblissai.in/mindgym](https://www.skrmblissai.in/mindgym)
    ✨ **Feelings & Emotion Course**: [skrmblissai.in/feelingsandemotioncourse](https://www.skrmblissai.in/feelingsandemotioncourse)
 
@@ -467,7 +470,7 @@ Structure and Formatting Rules:
    Warm regards,
    Shruti & Smriti
    Twin Souls | SKRM Bliss AI
-   🌐 **Portfolio**: [skrmblissai.in/twinsouls](https://www.skrmblissai.in/twinsouls)
+   🌐 **Portfolio**: [skrmblissai.in/about-us](https://www.skrmblissai.in/about-us)
    💬 **WhatsApp**: [+91 82175 81238](https://wa.me/918217581238)
 
 Return ONLY a JSON object: { "subject": "...", "body": "..." }.
@@ -518,62 +521,5 @@ const draftPromoEmail = async (openai, { businessName, businessType, contactPers
   return { ...result, body: result.body + emailFooter() };
 };
 
-const imagePromptPrompt = ({ businessName, businessType, recommendedService, mindGymAppProduct, mindGymAppPotential, research, notes }) => {
-  const isCreatorOrAgency = ['Meditation & Mindfulness YouTuber', 'Mental Health & Wellness Creator', 'Creator / Influencer Agency', 'Course Affiliate & Community'].includes(businessType);
-  if (isCreatorOrAgency) {
-    return `Write a concise, ready-to-use image generation prompt (for DALL-E 3 / Midjourney / ChatGPT) to create a luxury 16:9 marketing collaboration flyer and partner overview card for ${businessName} (${businessType}).
-The flyer must visually showcase:
-1. Top emblem: 'Soulful Intelligence Studio - Creator Collaboration & Partnership'
-2. Three horizontal cards:
-   - 'YouTube Co-Creation & Conversation' (Witness Consciousness, Presence, Emotional Patterns)
-   - 'MindGym Daily Practice App' (Serene meditation exercises, mind training)
-   - '30%-40% Course Affiliate Revenue Share' (Feelings & Emotion Course)
-3. Footer banner: 'Twin Souls: Shruti & Smriti · www.skrmblissai.in/twinsouls · WhatsApp: +91 82175 81238'
-Visual style: 16:9 widescreen landscape, deep obsidian dark slate background, warm 24k metallic gold borders, soft golden bokeh glow, clean typography, luxury spiritual and executive aesthetic, no people.
-Return ONLY the prompt text, nothing else.`;
-  }
-  return `
-You are helping create a visual mockup prompt for an AI image generator (ChatGPT / DALL-E 3 / Midjourney).
-
-The mockup is a one-off visual of a digital product idea being pitched to a business via cold email — something like a phone screen showing a branded app, or a website hero section — to help them picture what's being suggested. It will be attached to the email as an optional teaser image.
-
-Business: ${businessName} (${businessType})
-Notes / location info: ${notes || 'none'}
-Suggested idea / recommended service: ${recommendedService || 'digital product or app'}
-${mindGymAppPotential >= 3 && mindGymAppProduct ? `Custom branded app angle: a version of ${mindGymAppProduct} branded for this business` : ''}
-${research ? `Research notes (use any relevant details for specificity): ${research}` : ''}
-
-CRITICAL LOCAL LANGUAGE & LEGIBILITY MANDATE FOR THE UI MOCKUP IMAGE PROMPT:
-- Determine the prospect's native local language from their location, city, country, website, or research notes (e.g. Vietnamese for Vietnam/Saigon, French for France, German for Germany, Spanish for Spain, Arabic for Middle East/UAE/Saudi, Japanese for Japan, Portuguese for Brazil, etc.).
-- EXCEPTION: For prospects in India or native English-speaking countries (UK, US, Canada, Australia, NZ, Ireland, Singapore), use ENGLISH for all UI text on the screen.
-- FOR ALL OTHER INTERNATIONAL PROSPECTS (e.g. Vietnam, France, Germany, Spain, Saudi Arabia, UAE, Switzerland, Japan, etc.): Explicitly instruct the AI image generator that ALL visible text labels, titles, headers, banner headlines, buttons, and bottom navigation tab items ON THE PHONE/DEVICE SCREEN MUST BE WRITTEN IN THE PROSPECT'S LOCAL LANGUAGE!
-- In your prompt text, provide 3-4 specific, 100% grammatically correct translated text examples in that local language for the device screen UI (for example, for an Arabic cafe app mockup: specify app title "آرت هاوس كافيه", main headline "اطلب الآن عبر التطبيق", primary action button "احجز طاولة الآن", and bottom tabs "الرئيسية", "القائمة", "الحجز").
-- MUST INCLUDE TEXT QUALITY REQUIREMENT: Explicitly instruct in the generated prompt that "All visible UI text labels on the phone screen must be crystal clear, perfectly legible, 100% grammatically correct, accurately spelled in authentic native local copy, and formatted as sharp modern app UI typography (zero gibberish, blurred characters, or floating nonsense symbols)."
-
-Write ONE ready-to-use image generation prompt (2-4 sentences, plain English instructions for DALL-E/Midjourney). The prompt must:
-- Describe a clean, professional mobile phone mockup showing a high-end UI screen relevant to this business and idea
-- Name the business in the UI (e.g. "${businessName}" or authentic local language title)
-- Explicitly specify that all screen titles, navigation headers, buttons, and taglines ARE RENDERED IN THE PROSPECT'S LOCAL LANGUAGE (with 3-4 explicit translated text examples that look like authentic, real mobile app copy)
-- Include the explicit rule: "Ensure all UI text on the screen is crystal clear, perfectly legible, 100% grammatically correct, accurately spelled, and visually formatted as an authentic, high-end production mobile app interface."
-- Specify a visual style: clean, minimal, warm, modern app UI, soft tones, white or cream background, product photography style
-- NOT describe anything photorealistic with people — just the device/screen mockup itself
-- Be ready to paste directly into ChatGPT or Midjourney with no editing needed
-
-Return ONLY the prompt text, nothing else.
-`;
-};
-
-const generateImagePrompt = async (openai, { businessName, businessType, recommendedService, mindGymAppProduct, mindGymAppPotential, research, notes }) => {
-  const completion = await withRetry((client = openai) => client.chat.completions.create({
-    model: client === openai ? AI_MODEL : 'gemini-2.5-flash',
-    messages: [
-      { role: 'system', content: 'You write concise, ready-to-use image generation prompts with local language UI text specs. Return only the prompt text.' },
-      { role: 'user', content: imagePromptPrompt({ businessName, businessType, recommendedService, mindGymAppProduct, mindGymAppPotential, research, notes }) },
-    ],
-    temperature: 0.7,
-  }));
-  return completion.choices[0].message.content.trim();
-};
-
-module.exports = { generateIndustryResearch, suggestGaps, researchProspect, draftMessage, draftEmail, draftFollowUpEmail, draftPromoEmail, generateImagePrompt };
+module.exports = { generateIndustryResearch, suggestGaps, researchProspect, draftMessage, draftEmail, draftFollowUpEmail, draftPromoEmail };
 

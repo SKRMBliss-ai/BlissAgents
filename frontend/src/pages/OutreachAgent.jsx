@@ -3,7 +3,7 @@ import { motion, AnimatePresence } from 'framer-motion';
 import {
   Users, Plus, Sparkles, MessageSquare, Trash2, X,
   AlertCircle, CheckCircle2, Star, ChevronDown, ChevronUp, Loader2,
-  Send, Repeat, Mail, Phone, Compass, Search, Image as ImageIcon,
+  Send, Repeat, Mail, Phone, Compass, Search,
   Clock, ChevronLeft, ChevronRight,
 } from 'lucide-react';
 
@@ -71,13 +71,10 @@ const emptyForm = {
   contactPerson: '', email: '', whatsapp: '', notes: '',
 };
 
-const whatsappLink = (whatsapp, message, emailBody, prototypeImageUrl) => {
+const whatsappLink = (whatsapp, message, emailBody) => {
   const digits = (whatsapp || '').replace(/[^\d+]/g, '');
   if (!digits) return null;
-  let textContent = emailBody || message || '';
-  if (prototypeImageUrl && !prototypeImageUrl.startsWith('data:')) {
-    textContent += `\n\n📱 App Mockup / Visual Concept: ${prototypeImageUrl}`;
-  }
+  const textContent = emailBody || message || '';
   const text = textContent ? `?text=${encodeURIComponent(textContent)}` : '';
   return `https://wa.me/${digits.replace(/^\+/, '')}${text}`;
 };
@@ -138,15 +135,15 @@ const formatDraftFormatting = (markdown) => {
   // Replace links with proper bold titles & embedded markdown links
   text = text
     .replace(/(?:🌟\s*)?(?:About Us\s*\(Twin Souls\)|Twin Souls Portfolio|About Us):\s*https?:\/\/[^\s\n]+/gi,
-      '🌟 **About Us (Twin Souls)**: [skrmblissai.in/twinsouls](https://www.skrmblissai.in/twinsouls)')
+      '🌟 **About Us (Twin Souls)**: [skrmblissai.in/about-us](https://www.skrmblissai.in/about-us)')
     .replace(/(?:🎬\s*)?(?:YouTube Channel|YouTube|Our YouTube Channel|Channel):\s*https?:\/\/[^\s\n]+/gi,
-      '🎬 **YouTube Channel**: [@SoulfulIntelligenceStudio](https://www.youtube.com/@SoulfulIntelligenceStudio?sub_confirmation=1)')
+      '🎬 **YouTube Channel**: [@soulfulmindstudiio](https://www.youtube.com/@soulfulmindstudiio?sub_confirmation=1)')
     .replace(/(?:📱\s*)?(?:MindGym Daily Practice App|MindGym App|MindGym):\s*https?:\/\/[^\s\n]+/gi,
       '📱 **MindGym Daily Practice App**: [skrmblissai.in/mindgym](https://www.skrmblissai.in/mindgym)')
     .replace(/(?:✨\s*)?(?:Feelings & Emotion Course|Feelings & Emotions Course|Emotion Course):\s*https?:\/\/[^\s\n]+/gi,
       '✨ **Feelings & Emotion Course**: [skrmblissai.in/feelingsandemotioncourse](https://www.skrmblissai.in/feelingsandemotioncourse)')
     .replace(/(?:🌐\s*)?(?:Portfolio):\s*https?:\/\/[^\s\n]+/gi,
-      '🌐 **Portfolio**: [skrmblissai.in/twinsouls](https://www.skrmblissai.in/twinsouls)')
+      '🌐 **Portfolio**: [skrmblissai.in/about-us](https://www.skrmblissai.in/about-us)')
     .replace(/(?:💬\s*)?(?:WhatsApp):\s*(?:https?:\/\/wa\.me\/\d+|\+91[0-9\s-]+|[0-9]{10})/gi,
       '💬 **WhatsApp**: [+91 82175 81238](https://wa.me/918217581238)');
 
@@ -180,10 +177,10 @@ const OUTREACH_TEMPLATES = {
     body: (p) => `Hi ${p.contactPerson ? p.contactPerson.split(' ')[0] : (p.businessName || 'Team')},
 
 We are Shruti & Smriti (Twin Souls), digital product creators and software developers with 20+ years of tech and product experience:
-🌟 **About Us (Twin Souls)**: [skrmblissai.in/twinsouls](https://www.skrmblissai.in/twinsouls)
+🌟 **About Us (Twin Souls)**: [skrmblissai.in/about-us](https://www.skrmblissai.in/about-us)
 
 We're currently growing a YouTube channel focused on mindfulness, emotional wellbeing, presence, and practical spirituality, inspired by teachings around The Power of Now, Michael Singer and similar wisdom traditions:
-🎬 **YouTube Channel**: [@SoulfulIntelligenceStudio](https://www.youtube.com/@SoulfulIntelligenceStudio?sub_confirmation=1)
+🎬 **YouTube Channel**: [@soulfulmindstudiio](https://www.youtube.com/@soulfulmindstudiio?sub_confirmation=1)
 
 Alongside our YouTube channel, we've also built structured online courses and practical daily tools around emotional release and conscious living:
 📱 **MindGym Daily Practice App**: [skrmblissai.in/mindgym](https://www.skrmblissai.in/mindgym)
@@ -203,7 +200,7 @@ If this aligns with what you or your team do, we'd love to explore a collaborati
 Warm regards,
 Shruti & Smriti (Twin Souls)
 SKRM Bliss AI
-🌐 **Portfolio**: [skrmblissai.in/twinsouls](https://www.skrmblissai.in/twinsouls)
+🌐 **Portfolio**: [skrmblissai.in/about-us](https://www.skrmblissai.in/about-us)
 💬 **WhatsApp**: [+91 82175 81238](https://wa.me/918217581238)`,
   },
   creator: {
@@ -214,10 +211,10 @@ SKRM Bliss AI
 We’ve been following your channel and love how deeply your community engages with your guided meditations, inner wellbeing, and mind practices.
 
 We are Shruti & Smriti (Twin Souls), digital product creators and software developers with 20+ years of tech and product experience:
-🌟 **About Us (Twin Souls)**: [skrmblissai.in/twinsouls](https://www.skrmblissai.in/twinsouls)
+🌟 **About Us (Twin Souls)**: [skrmblissai.in/about-us](https://www.skrmblissai.in/about-us)
 
 We currently run a YouTube channel and digital programs focused on presence, emotional awareness, and practical spirituality (inspired by The Power of Now and Michael Singer):
-🎬 **YouTube Channel**: [@SoulfulIntelligenceStudio](https://www.youtube.com/@SoulfulIntelligenceStudio?sub_confirmation=1)
+🎬 **YouTube Channel**: [@soulfulmindstudiio](https://www.youtube.com/@soulfulmindstudiio?sub_confirmation=1)
 
 Alongside the channel, we’ve developed structured practical tools for emotional healing:
 📱 **MindGym Daily Practice App**: [skrmblissai.in/mindgym](https://www.skrmblissai.in/mindgym)
@@ -239,7 +236,7 @@ If this resonates, we’d be delighted to grant you full preview access to the c
 Warm regards,
 Shruti & Smriti (Twin Souls)
 SKRM Bliss AI
-🌐 **Portfolio**: [skrmblissai.in/twinsouls](https://www.skrmblissai.in/twinsouls)
+🌐 **Portfolio**: [skrmblissai.in/about-us](https://www.skrmblissai.in/about-us)
 💬 **WhatsApp**: [+91 82175 81238](https://wa.me/918217581238)`,
   },
   agency: {
@@ -248,10 +245,10 @@ SKRM Bliss AI
     body: (p) => `Hi ${p.businessName || 'Team'},
 
 We are Shruti & Smriti (Twin Souls), digital product creators and software developers with 20+ years of tech and product experience:
-🌟 **About Us (Twin Souls)**: [skrmblissai.in/twinsouls](https://www.skrmblissai.in/twinsouls)
+🌟 **About Us (Twin Souls)**: [skrmblissai.in/about-us](https://www.skrmblissai.in/about-us)
 
 We are currently scaling our YouTube channel and structured digital courses focused on mindfulness, emotional wellbeing, and practical spirituality:
-🎬 **YouTube Channel**: [@SoulfulIntelligenceStudio](https://www.youtube.com/@SoulfulIntelligenceStudio?sub_confirmation=1)
+🎬 **YouTube Channel**: [@soulfulmindstudiio](https://www.youtube.com/@soulfulmindstudiio?sub_confirmation=1)
 📱 **MindGym Daily Practice App**: [skrmblissai.in/mindgym](https://www.skrmblissai.in/mindgym)
 ✨ **Feelings & Emotion Course**: [skrmblissai.in/feelingsandemotioncourse](https://www.skrmblissai.in/feelingsandemotioncourse)
 
@@ -266,7 +263,7 @@ Could you share how your agency typically works with creators/course brands and 
 Warm regards,
 Shruti & Smriti (Twin Souls)
 SKRM Bliss AI
-🌐 **Portfolio**: [skrmblissai.in/twinsouls](https://www.skrmblissai.in/twinsouls)
+🌐 **Portfolio**: [skrmblissai.in/about-us](https://www.skrmblissai.in/about-us)
 💬 **WhatsApp**: [+91 82175 81238](https://wa.me/918217581238)`,
   },
   affiliate: {
@@ -275,10 +272,10 @@ SKRM Bliss AI
     body: (p) => `Hi ${p.contactPerson ? p.contactPerson.split(' ')[0] : (p.businessName || 'there')},
 
 We are Shruti & Smriti (Twin Souls), digital product creators and software developers with 20+ years of tech and product experience:
-🌟 **About Us (Twin Souls)**: [skrmblissai.in/twinsouls](https://www.skrmblissai.in/twinsouls)
+🌟 **About Us (Twin Souls)**: [skrmblissai.in/about-us](https://www.skrmblissai.in/about-us)
 
 We’re reaching out because you lead a thoughtful community interested in mindfulness, habit building, and personal growth:
-🎬 **YouTube Channel**: [@SoulfulIntelligenceStudio](https://www.youtube.com/@SoulfulIntelligenceStudio?sub_confirmation=1)
+🎬 **YouTube Channel**: [@soulfulmindstudiio](https://www.youtube.com/@soulfulmindstudiio?sub_confirmation=1)
 
 We have created structured practical programs and tools around emotional healing and daily mind training:
 📱 **MindGym Daily Practice App**: [skrmblissai.in/mindgym](https://www.skrmblissai.in/mindgym)
@@ -294,7 +291,7 @@ If this sounds like a great fit for your audience, we’d love to send you compl
 Warm regards,
 Shruti & Smriti (Twin Souls)
 SKRM Bliss AI
-🌐 **Portfolio**: [skrmblissai.in/twinsouls](https://www.skrmblissai.in/twinsouls)
+🌐 **Portfolio**: [skrmblissai.in/about-us](https://www.skrmblissai.in/about-us)
 💬 **WhatsApp**: [+91 82175 81238](https://wa.me/918217581238)`,
   },
 };
@@ -464,66 +461,12 @@ const googleSearchLink = (businessName, notes) => {
   return `https://www.google.com/search?q=${encodeURIComponent(`${businessName} ${location}`.trim())}`;
 };
 
-// Self-contained: fetches its own prompt on demand so it doesn't pollute the
-// parent component's state. Shown inside the prototype image section of each
-// prospect card — one click, copy, paste into ChatGPT, generate, upload.
-function ImagePromptBox({ prospectId }) {
-  const [prompt, setPrompt] = useState('');
-  const [loading, setLoading] = useState(false);
-  const [copied, setCopied] = useState(false);
-
-  const generate = async () => {
-    setLoading(true);
-    try {
-      const res = await fetch(`${API}/prospects/${prospectId}/image-prompt`);
-      const data = await res.json();
-      if (data.error) throw new Error(data.error);
-      setPrompt(data.prompt);
-    } catch (e) {
-      alert('Could not generate image prompt: ' + e.message);
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  const copy = () => {
-    navigator.clipboard.writeText(prompt);
-    setCopied(true);
-    setTimeout(() => setCopied(false), 2000);
-  };
-
-  return (
-    <div className="space-y-1.5">
-      <button
-        onClick={generate}
-        disabled={loading}
-        className="flex items-center space-x-1.5 bg-indigo-900/40 hover:bg-indigo-900/60 border border-indigo-700/50 disabled:opacity-50 text-indigo-300 text-xs font-medium py-1.5 px-3 rounded-lg transition-all w-fit"
-      >
-        {loading ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Sparkles className="w-3.5 h-3.5" />}
-        <span>{prompt ? 'Regenerate Image Prompt' : 'Get Image Prompt'}</span>
-      </button>
-      {prompt && (
-        <div className="relative bg-gray-800 border border-indigo-800/40 rounded-lg p-2">
-          <p className="text-xs text-indigo-100/90 whitespace-pre-wrap pr-16 leading-relaxed">{prompt}</p>
-          <button
-            onClick={copy}
-            className={`absolute top-2 right-2 text-[10px] font-semibold px-2 py-1 rounded transition-all ${copied ? 'bg-green-700 text-green-100' : 'bg-gray-700 hover:bg-gray-600 text-gray-300'}`}
-          >
-            {copied ? '✓ Copied' : 'Copy'}
-          </button>
-        </div>
-      )}
-    </div>
-  );
-}
-
 
 function OutreachAgent() {
   const [prospects, setProspects] = useState([]);
   const [loading, setLoading] = useState(true);
 
   const [showAddModal, setShowAddModal] = useState(false);
-  const [activeMockupProspect, setActiveMockupProspect] = useState(null);
   const [form, setForm] = useState(emptyForm);
   const [expandedId, setExpandedId] = useState(null);
   const [previewDraftId, setPreviewDraftId] = useState(null);
@@ -616,10 +559,7 @@ function OutreachAgent() {
     setTimeout(() => setToast(null), 4000);
   };
 
-  const currentActiveMockupProspect = useMemo(() => {
-    if (!activeMockupProspect) return null;
-    return prospects.find(x => x.id === activeMockupProspect.id) || activeMockupProspect;
-  }, [activeMockupProspect, prospects]);
+
 
   const fetchProspects = async () => {
     const res = await fetch(`${API}/prospects`);
@@ -915,71 +855,6 @@ function OutreachAgent() {
     }
   };
 
-  // Resizes + compresses an image File/Blob to a JPEG Blob via canvas.
-  // Max dimension: 900px (maintains aspect ratio). Quality: 0.75.
-  // Keeps the base64 payload well under Firestore's 1 MB document limit.
-  const compressImage = (file) => new Promise((resolve, reject) => {
-    const MAX_PX = 900;
-    const QUALITY = 0.75;
-    const img = new Image();
-    const objectUrl = URL.createObjectURL(file);
-    img.onload = () => {
-      URL.revokeObjectURL(objectUrl);
-      let { naturalWidth: w, naturalHeight: h } = img;
-      if (w > MAX_PX || h > MAX_PX) {
-        if (w >= h) { h = Math.round(h * MAX_PX / w); w = MAX_PX; }
-        else         { w = Math.round(w * MAX_PX / h); h = MAX_PX; }
-      }
-      const canvas = document.createElement('canvas');
-      canvas.width  = w;
-      canvas.height = h;
-      canvas.getContext('2d').drawImage(img, 0, 0, w, h);
-      canvas.toBlob(
-        (blob) => blob ? resolve(blob) : reject(new Error('Canvas compression failed')),
-        'image/jpeg',
-        QUALITY,
-      );
-    };
-    img.onerror = () => { URL.revokeObjectURL(objectUrl); reject(new Error('Could not load image')); };
-    img.src = objectUrl;
-  });
-
-  // Attaches a one-off visual mockup (generated externally, e.g. via an
-  // image-gen tool) showing the idea being pitched — optional, reviewed
-  // alongside the draft before approving/sending, never auto-generated.
-  const handleAttachPrototype = async (p, file) => {
-    if (!file) return;
-    setBusyId(p.id + '-prototype');
-    try {
-      // Compress before upload so the base64 stays under Firestore's 1 MB limit.
-      const compressed = await compressImage(file);
-      const formData = new FormData();
-      formData.append('image', compressed, 'mockup.jpg');
-      const res = await fetch(`${FUNCTIONS_DIRECT_API}/prospects/${p.id}/prototype-image`, { method: 'POST', body: formData });
-      const data = await res.json();
-      if (data.error) throw new Error(data.error);
-      await fetchProspects();
-    } catch (e) {
-      alert('Could not attach the image: ' + e.message);
-    } finally {
-      setBusyId(null);
-    }
-  };
-
-  const handleRemovePrototype = async (p) => {
-    setBusyId(p.id + '-prototype');
-    try {
-      const res = await fetch(`${FUNCTIONS_DIRECT_API}/prospects/${p.id}/prototype-image`, { method: 'DELETE' });
-      const data = await res.json();
-      if (data.error) throw new Error(data.error);
-      await fetchProspects();
-    } catch (e) {
-      alert('Could not remove the image: ' + e.message);
-    } finally {
-      setBusyId(null);
-    }
-  };
-
   const handleSendEmail = async (p) => {
     if (!p.email) return alert('This prospect has no email address.');
     if (!confirm(`Send this email to ${p.email} now?`)) return;
@@ -1060,41 +935,11 @@ function OutreachAgent() {
   const handleMarkWhatsAppInvalid = (p) => updateProspect(p.id, { whatsappInvalid: true });
   const handleUnmarkWhatsAppInvalid = (p) => updateProspect(p.id, { whatsappInvalid: false });
 
-  // Opens WhatsApp with the pre-filled message. If a prototype image is attached,
-  // first copies it to the clipboard so the user can paste it straight into the chat.
-  const handleWhatsAppDraft = async (e, p) => {
+  // Opens WhatsApp with the pre-filled message, to review and send inside WhatsApp.
+  const handleWhatsAppDraft = (e, p) => {
     e.stopPropagation();
-    const link = whatsappLink(p.whatsapp || p.phone, p.draftMessage, p.draftEmailBody, p.prototypeImageUrl);
-    if (!link) return;
-
-    if (p.prototypeImageUrl) {
-      try {
-        const res = await fetch(p.prototypeImageUrl);
-        const blob = await res.blob();
-        // ClipboardItem requires the image to be a supported MIME type.
-        const mimeType = blob.type && blob.type.startsWith('image/') ? blob.type : 'image/png';
-        const pngBlob = mimeType === 'image/png' ? blob : await new Promise((resolve, reject) => {
-          const img = new Image();
-          img.crossOrigin = 'anonymous';
-          img.onload = () => {
-            const canvas = document.createElement('canvas');
-            canvas.width = img.naturalWidth;
-            canvas.height = img.naturalHeight;
-            canvas.getContext('2d').drawImage(img, 0, 0);
-            canvas.toBlob(b => b ? resolve(b) : reject(new Error('canvas toBlob failed')), 'image/png');
-          };
-          img.onerror = reject;
-          img.src = URL.createObjectURL(blob);
-        });
-        await navigator.clipboard.write([new ClipboardItem({ 'image/png': pngBlob })]);
-        showToast('📋 Image copied! Open WhatsApp, then paste (Ctrl+V / long-press) into the chat.', 'success');
-      } catch (err) {
-        console.warn('Could not copy image to clipboard:', err);
-        showToast('⚠️ Could not auto-copy image — attach it manually in WhatsApp.', 'warning');
-      }
-    }
-
-    window.open(link, '_blank', 'noopener,noreferrer');
+    const link = whatsappLink(p.whatsapp || p.phone, p.draftMessage, p.draftEmailBody);
+    if (link) window.open(link, '_blank', 'noopener,noreferrer');
   };
 
   // For outreach sent as an FB/Instagram DM outside the app (the app can't
@@ -2090,9 +1935,7 @@ function OutreachAgent() {
                     {(p.whatsapp || p.phone) && (
                       <button
                         onClick={(e) => handleWhatsAppDraft(e, p)}
-                        title={p.prototypeImageUrl
-                          ? "Copies image to clipboard then opens WhatsApp with pre-filled message — paste the image in the chat"
-                          : "Opens WhatsApp with pre-filled message draft — review and send manually inside WhatsApp"}
+                        title="Opens WhatsApp with pre-filled message draft — review and send manually inside WhatsApp"
                         className={`flex-shrink-0 flex items-center space-x-1 border text-xs font-semibold py-1.5 px-2.5 rounded-lg transition-all ${
                           p.whatsappSentAt 
                             ? 'bg-green-900/50 hover:bg-green-800/70 border-green-600/70 text-green-200' 
@@ -2101,7 +1944,6 @@ function OutreachAgent() {
                       >
                         <MessageSquare className="w-3.5 h-3.5 text-green-400" />
                         <span>WhatsApp Draft</span>
-                        {p.prototypeImageUrl && <span title="Image will be copied to clipboard" className="text-purple-400">📎</span>}
                       </button>
                     )}
                     <button
@@ -2110,18 +1952,6 @@ function OutreachAgent() {
                       className={`flex-shrink-0 flex items-center justify-center w-7 h-7 rounded-lg border transition-all ${p.socialSentAt ? 'bg-pink-900/40 border-pink-700/50 text-pink-300' : 'bg-gray-700 hover:bg-pink-900/60 border-gray-600 hover:border-pink-700/50 text-gray-300 hover:text-pink-300'}`}
                     >
                       <CheckCircle2 className="w-3.5 h-3.5" />
-                    </button>
-                    <button
-                      onClick={(e) => { e.stopPropagation(); setActiveMockupProspect(p); }}
-                      title={p.prototypeImageUrl ? "View or edit attached visual prototype mockup" : "Attach a visual prototype mockup for this prospect"}
-                      className={`flex-shrink-0 flex items-center space-x-1 border text-xs font-semibold py-1.5 px-2.5 rounded-lg transition-all ${
-                        p.prototypeImageUrl 
-                          ? 'bg-purple-900/50 hover:bg-purple-800/70 border-purple-600/70 text-purple-200 shadow-sm shadow-purple-900/30' 
-                          : 'bg-gray-800 hover:bg-purple-900/40 border-gray-700 hover:border-purple-700/50 text-gray-300 hover:text-purple-200'
-                      }`}
-                    >
-                      <ImageIcon className="w-3.5 h-3.5 text-purple-400" />
-                      <span>{p.prototypeImageUrl ? '✓ Mockup' : '+ Mockup'}</span>
                     </button>
                     <button
                       onClick={() => toggleQueueExpanded(p.id + kind)}
@@ -2340,47 +2170,6 @@ function OutreachAgent() {
                         </>
                       ) : (
                         <p className="text-xs text-gray-500 italic">No email draft yet. Click "Draft Email" or click any Preset above to instantly apply.</p>
-                      )}
-                      {body && (
-                        <div className="bg-gray-900 border border-gray-700 rounded-lg p-3 space-y-3">
-                          <div className="text-xs font-semibold text-gray-300">Visual prototype (shown in email & WhatsApp attachments)</div>
-                          {p.prototypeImageUrl ? (
-                            <div className="flex items-center gap-4 flex-wrap bg-gray-800/80 p-3 rounded-xl border border-gray-700">
-                              <img src={p.prototypeImageUrl} alt="Prototype mockup" className="w-36 max-h-48 object-cover rounded-lg border border-gray-600 shadow-md" />
-                              <div className="flex flex-col gap-2">
-                                <label className={`flex items-center space-x-1.5 bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold py-2 px-3.5 rounded-lg shadow-sm transition-all cursor-pointer ${busyId === p.id + '-prototype' ? 'opacity-50 pointer-events-none' : ''}`}>
-                                  {busyId === p.id + '-prototype' ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <ImageIcon className="w-3.5 h-3.5" />}
-                                  <span>Replace / Upload Image</span>
-                                  <input
-                                    type="file"
-                                    accept="image/*"
-                                    className="hidden"
-                                    onChange={e => handleAttachPrototype(p, e.target.files[0])}
-                                  />
-                                </label>
-                                <button
-                                  onClick={() => handleRemovePrototype(p)}
-                                  disabled={busyId === p.id + '-prototype'}
-                                  className="text-xs text-red-400 hover:text-red-300 hover:underline disabled:opacity-50 text-left font-medium"
-                                >
-                                  Remove Image
-                                </button>
-                              </div>
-                            </div>
-                          ) : (
-                            <label className={`flex items-center space-x-1.5 bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold py-2 px-4 rounded-xl shadow-md transition-all w-fit cursor-pointer ${busyId === p.id + '-prototype' ? 'opacity-50 pointer-events-none' : ''}`}>
-                              {busyId === p.id + '-prototype' ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <ImageIcon className="w-3.5 h-3.5" />}
-                              <span>Attach / Upload Image</span>
-                              <input
-                                type="file"
-                                accept="image/*"
-                                className="hidden"
-                                onChange={e => handleAttachPrototype(p, e.target.files[0])}
-                              />
-                            </label>
-                          )}
-                          <ImagePromptBox prospectId={p.id} />
-                        </div>
                       )}
                     </div>
                   )}
@@ -2696,123 +2485,6 @@ function OutreachAgent() {
               >
                 Add Prospect
               </button>
-            </motion.div>
-          </motion.div>
-        )}
-        {/* Active Mockup Modal */}
-        {currentActiveMockupProspect && (
-          <motion.div 
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm"
-            onClick={() => setActiveMockupProspect(null)}
-          >
-            <motion.div 
-              initial={{ scale: 0.95, opacity: 0 }}
-              animate={{ scale: 1, opacity: 1 }}
-              exit={{ scale: 0.95, opacity: 0 }}
-              className="bg-gray-900 border border-purple-900/50 rounded-2xl max-w-xl w-full p-6 space-y-5 shadow-2xl overflow-y-auto max-h-[90vh]"
-              onClick={e => e.stopPropagation()}
-            >
-              <div className="flex items-start justify-between border-b border-gray-800 pb-4">
-                <div>
-                  <div className="flex items-center space-x-2">
-                    <h3 className="text-lg font-bold text-white">{currentActiveMockupProspect.name}</h3>
-                    {currentActiveMockupProspect.prototypeImageUrl && (
-                      <span className="text-[10px] font-bold bg-purple-900/80 text-purple-200 border border-purple-600/60 px-2 py-0.5 rounded-full">
-                        ✓ Mockup Attached
-                      </span>
-                    )}
-                  </div>
-                  <p className="text-xs text-gray-400 mt-1">
-                    {currentActiveMockupProspect.notes || currentActiveMockupProspect.category || 'Prospect'} 
-                    {currentActiveMockupProspect.website && (
-                      <> · <a href={currentActiveMockupProspect.website.startsWith('http') ? currentActiveMockupProspect.website : `http://${currentActiveMockupProspect.website}`} target="_blank" rel="noopener noreferrer" className="text-blue-400 hover:underline">{currentActiveMockupProspect.website}</a></>
-                    )}
-                  </p>
-                </div>
-                <button
-                  onClick={() => setActiveMockupProspect(null)}
-                  className="text-gray-400 hover:text-white p-1 rounded-lg hover:bg-gray-800 transition-all"
-                >
-                  <X className="w-5 h-5" />
-                </button>
-              </div>
-
-              {/* Image Preview or Upload Dropzone */}
-              <div className="bg-gray-950 border border-gray-800 rounded-xl p-4 space-y-3">
-                <div className="flex items-center justify-between text-xs font-semibold text-gray-300">
-                  <span>Visual Prototype Mockup</span>
-                  <span className="text-[11px] text-gray-400 font-normal">Shown in personalized emails & pitches</span>
-                </div>
-
-                {currentActiveMockupProspect.prototypeImageUrl ? (
-                  <div className="space-y-3">
-                    <div className="relative group rounded-xl overflow-hidden border border-purple-500/30 max-h-80 flex justify-center bg-black/40 p-2">
-                      <img 
-                        src={currentActiveMockupProspect.prototypeImageUrl} 
-                        alt="Prototype mockup" 
-                        className="object-contain max-h-72 rounded-lg"
-                      />
-                    </div>
-                    <div className="flex items-center justify-between pt-1">
-                      <label className={`flex items-center space-x-1.5 bg-gray-800 hover:bg-gray-700 text-gray-200 text-xs font-medium py-2 px-3 rounded-lg border border-gray-700 cursor-pointer transition-all ${busyId === currentActiveMockupProspect.id + '-prototype' ? 'opacity-50 pointer-events-none' : ''}`}>
-                        {busyId === currentActiveMockupProspect.id + '-prototype' ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <ImageIcon className="w-3.5 h-3.5 text-purple-400" />}
-                        <span>Replace Image</span>
-                        <input
-                          type="file"
-                          accept="image/*"
-                          className="hidden"
-                          onChange={e => handleAttachPrototype(currentActiveMockupProspect, e.target.files[0])}
-                        />
-                      </label>
-                      <button
-                        onClick={() => handleRemovePrototype(currentActiveMockupProspect)}
-                        disabled={busyId === currentActiveMockupProspect.id + '-prototype'}
-                        className="text-xs text-red-400 hover:text-red-300 font-medium hover:underline disabled:opacity-50"
-                      >
-                        Remove Mockup
-                      </button>
-                    </div>
-                  </div>
-                ) : (
-                  <label className={`flex flex-col items-center justify-center border-2 border-dashed border-purple-500/40 hover:border-purple-400 bg-purple-950/10 hover:bg-purple-950/20 rounded-xl p-6 cursor-pointer transition-all group ${busyId === currentActiveMockupProspect.id + '-prototype' ? 'opacity-50 pointer-events-none' : ''}`}>
-                    {busyId === currentActiveMockupProspect.id + '-prototype' ? (
-                      <Loader2 className="w-8 h-8 text-purple-400 animate-spin mb-2" />
-                    ) : (
-                      <ImageIcon className="w-8 h-8 text-purple-400 group-hover:scale-110 transition-transform mb-2" />
-                    )}
-                    <span className="text-xs font-semibold text-purple-200">Click or drag & drop image to attach mockup</span>
-                    <span className="text-[11px] text-gray-400 mt-1">Supports PNG, JPG, WEBP (up to 10MB)</span>
-                    <input
-                      type="file"
-                      accept="image/*"
-                      className="hidden"
-                      onChange={e => handleAttachPrototype(currentActiveMockupProspect, e.target.files[0])}
-                    />
-                  </label>
-                )}
-              </div>
-
-              {/* DALL-E / Image Prompt Generator */}
-              <div className="bg-gray-950 border border-gray-800 rounded-xl p-4 space-y-2">
-                <div className="text-xs font-semibold text-gray-300 mb-1">AI Mockup Prompt Generator</div>
-                <p className="text-[11px] text-gray-400 leading-normal mb-2">
-                  Generates a tailored prompt for ChatGPT / DALL-E 3 based on this prospect's niche and website.
-                </p>
-                <ImagePromptBox prospectId={currentActiveMockupProspect.id} />
-              </div>
-
-              {/* Footer */}
-              <div className="flex justify-end pt-2">
-                <button
-                  onClick={() => setActiveMockupProspect(null)}
-                  className="bg-purple-600 hover:bg-purple-500 text-white text-xs font-semibold px-5 py-2 rounded-xl transition-all shadow-lg shadow-purple-900/30"
-                >
-                  Done
-                </button>
-              </div>
             </motion.div>
           </motion.div>
         )}
