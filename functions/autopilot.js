@@ -21,15 +21,19 @@ const isInitialReady = (p) => !p.emailApproved && !p.emailSentAt && emailOk(p.em
   && draftOk(p.draftEmailSubject, p.draftEmailBody)
   && (!p.status || p.status === 'New') && p.webApp !== 'yes' && !p.doNotContact;
 
+// A nudge that is weeks late would read oddly, so older ones are left for you to decide.
+const STALE_DAYS = 10;
+const daysBefore = (day, n) => new Date(Date.parse(`${day}T12:00:00Z`) - n * 86400000).toISOString().slice(0, 10);
+
 const isFollowUpDue = (p, today) => p.emailSentAt && !p.followUpApproved && !p.followUpSentAt && emailOk(p.email)
-  && draftOk(p.followUpEmailSubject, p.followUpEmailBody) && p.followUpDate && p.followUpDate <= today
+  && draftOk(p.followUpEmailSubject, p.followUpEmailBody) && p.followUpDate && p.followUpDate <= today && p.followUpDate >= daysBefore(today, STALE_DAYS)
   && !NO_NUDGE.includes(p.status) && !p.doNotContact;
 
 // store: loadProspects/updateProspect. scrape(website) -> { email, hasWebApp }.
 // enrich(prospect) -> fields to save (a draft), or {}. Both are limited per run.
-const stockQueue = async ({ store, settings, scrape, enrich, today, now = () => new Date(), budgetMs = 120000, maxScrapes = 8, maxDrafts = 3 }) => {
+const stockQueue = async ({ store, settings, scrape, enrich, enrichFollowUp = async () => ({}), today, now = () => new Date(), budgetMs = 120000, maxScrapes = 8, maxDrafts = 3 }) => {
   const started = Date.now();
-  const report = { scraped: 0, emailsFound: 0, drafted: 0, approved: 0, followUps: 0 };
+  const report = { scraped: 0, emailsFound: 0, drafted: 0, followUpDrafts: 0, approved: 0, followUps: 0 };
   let prospects = await store.loadProspects();
 
   // 1. Look for emails on websites we have not checked yet.
@@ -66,6 +70,22 @@ const stockQueue = async ({ store, settings, scrape, enrich, today, now = () => 
       }
     } catch (error) {
       console.error('[autopilot] drafting failed:', p.businessName, error.message);
+    }
+  }
+
+  // 2b. A follow-up draft is written when the first email goes out; make up any that failed then.
+  const needFollowUp = prospects.filter(p => p.emailSentAt && !p.followUpSentAt && !p.followUpEmailBody && emailOk(p.email)
+    && !NO_NUDGE.includes(p.status) && !p.doNotContact && p.emailSentAt >= daysBefore(today, 14)).slice(0, maxDrafts);
+  for (const p of needFollowUp) {
+    if (Date.now() - started > budgetMs) break;
+    try {
+      const fields = await enrichFollowUp(p);
+      if (Object.keys(fields).length) {
+        await store.updateProspect(p.id, fields);
+        report.followUpDrafts++;
+      }
+    } catch (error) {
+      console.error('[autopilot] follow-up drafting failed:', p.businessName, error.message);
     }
   }
 

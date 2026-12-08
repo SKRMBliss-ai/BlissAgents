@@ -698,6 +698,7 @@ const runAutopilot = async (settings, todayIST) => {
       store, settings, today: todayIST,
       scrape: emailScraper.scrapeSite,
       enrich: (prospect) => (HAS_AI_KEY ? enrichProspect(getOpenAI(), prospect) : {}),
+      enrichFollowUp: draftFollowUpForSentProspect,
     });
   } catch (error) {
     console.error('[autopilot] failed:', error.message);
