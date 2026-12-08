@@ -36,7 +36,14 @@ const getOpenAI = (forceGemini = false) => {
 // ready to review the moment it lands in the pipeline — no manual "Suggest Gaps"
 // / "Draft Email" clicks needed for the common case. Never sends anything; this
 // only prepares a draft, which is still reviewed/approved/sent by the user.
-const enrichProspect = async (openai, prospect) => {
+// How often each offer was led with in the most recent drafts, kept as a running tally.
+const recentAngleCounts = async () => {
+  const recent = (await store.loadProspects())
+    .filter(p => p.offerAngle).sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt))).slice(0, 40);
+  return recent.reduce((counts, p) => ({ ...counts, [p.offerAngle]: (counts[p.offerAngle] || 0) + 1 }), {});
+};
+
+const enrichProspect = async (openai, prospect, angleCounts = {}) => {
   try {
     const research = prospect.website
       ? await aiHelpers.researchProspect(openai, { website: prospect.website, businessType: prospect.businessType })
@@ -45,10 +52,14 @@ const enrichProspect = async (openai, prospect) => {
       businessName: prospect.businessName, businessType: prospect.businessType, notes: prospect.notes,
       research: research?.summary,
     });
+    const angle = aiHelpers.chooseAngle({
+      businessName: prospect.businessName, businessType: prospect.businessType, website: prospect.website, webApp: prospect.webApp,
+      notes: prospect.notes, research: research?.summary, gaps, counts: angleCounts,
+    });
     const draftArgs = {
       businessName: prospect.businessName, businessType: prospect.businessType, contactPerson: prospect.contactPerson,
-      digitalGaps: gaps.digitalGaps, recommendedService: gaps.recommendedService, notes: prospect.notes,
-      research: research?.summary,
+      digitalGaps: gaps.digitalGaps, recommendedService: angle.service || gaps.recommendedService, notes: prospect.notes,
+      research: research?.summary, angle: angle.id,
       mindGymAppPotential: gaps.mindGymAppPotential, mindGymAppReason: gaps.mindGymAppReason, mindGymAppProduct: gaps.mindGymAppProduct, feelingsCourseAffiliateFit: gaps.feelingsCourseAffiliateFit, feelingsCourseAffiliateReason: gaps.feelingsCourseAffiliateReason,
     };
     const [email, whatsappMessage] = await Promise.all([
@@ -59,6 +70,7 @@ const enrichProspect = async (openai, prospect) => {
       digitalGaps: gaps.digitalGaps, recommendedService: gaps.recommendedService,
       draftEmailSubject: email.subject, draftEmailBody: email.body,
       draftMessage: whatsappMessage,
+      offerAngle: angle.id,
       research: research?.summary || null,
       researchConfidence: research?.confidence || null,
       researchedAt: research ? new Date().toISOString() : null,
@@ -78,11 +90,12 @@ const enrichProspect = async (openai, prospect) => {
 // prospects) doesn't serialize into minutes of sequential AI calls.
 const enrichProspectsConcurrently = async (openai, prospects, concurrency = 5) => {
   const results = new Array(prospects.length);
+  const angleCounts = await recentAngleCounts();
   let next = 0;
   const workers = Array.from({ length: Math.min(concurrency, prospects.length) }, async () => {
     while (next < prospects.length) {
       const i = next++;
-      results[i] = await enrichProspect(openai, prospects[i]);
+      results[i] = await enrichProspect(openai, prospects[i], angleCounts);
     }
   });
   await Promise.all(workers);
@@ -176,10 +189,14 @@ app.post('/api/outreach/prospects/:id/research', async (req, res) => {
         businessName: prospect.businessName, businessType: prospect.businessType, notes: prospect.notes,
         research: research.summary,
       });
+      const angle = aiHelpers.chooseAngle({
+        businessName: prospect.businessName, businessType: prospect.businessType, website: prospect.website, webApp: prospect.webApp,
+        notes: prospect.notes, research: research.summary, gaps, counts: await recentAngleCounts(),
+      });
       const draftArgs = {
         businessName: prospect.businessName, businessType: prospect.businessType, contactPerson: prospect.contactPerson,
-        digitalGaps: gaps.digitalGaps, recommendedService: gaps.recommendedService, notes: prospect.notes,
-        research: research.summary,
+        digitalGaps: gaps.digitalGaps, recommendedService: angle.service || gaps.recommendedService, notes: prospect.notes,
+        research: research.summary, angle: angle.id,
         mindGymAppPotential: gaps.mindGymAppPotential, mindGymAppReason: gaps.mindGymAppReason, mindGymAppProduct: gaps.mindGymAppProduct, feelingsCourseAffiliateFit: gaps.feelingsCourseAffiliateFit, feelingsCourseAffiliateReason: gaps.feelingsCourseAffiliateReason,
       };
       const [email, whatsappMessage] = await Promise.all([
@@ -212,6 +229,7 @@ app.post('/api/outreach/prospects/:id/research', async (req, res) => {
       draftEmailSubject: email.subject,
       draftEmailBody: email.body,
       draftMessage: whatsappMessage,
+      offerAngle: angle.id,
       mindGymAppPotential: gaps.mindGymAppPotential ?? null,
       mindGymAppProduct: gaps.mindGymAppProduct || null,
       mindGymAppReason: gaps.mindGymAppReason || null,
@@ -259,7 +277,7 @@ app.post('/api/outreach/draft-email', async (req, res) => {
 
 // Drafts the "nudge" follow-up right after the first email goes out, so it's
 // sitting ready for review by the time followUpDate arrives — the user never
-// has to remember to ask for it. Never auto-approved; still a human decision.
+// has to remember to ask for it. Autopilot approves it when it comes due, unless autopilot is off.
 const draftFollowUpForSentProspect = async (prospect) => {
   if (!HAS_AI_KEY) return {};
   try {
@@ -697,7 +715,7 @@ const runAutopilot = async (settings, todayIST) => {
     return await autopilot.stockQueue({
       store, settings, today: todayIST,
       scrape: emailScraper.scrapeSite,
-      enrich: (prospect) => (HAS_AI_KEY ? enrichProspect(getOpenAI(), prospect) : {}),
+      enrich: async (prospect) => (HAS_AI_KEY ? enrichProspect(getOpenAI(), prospect, await recentAngleCounts()) : {}),
       enrichFollowUp: draftFollowUpForSentProspect,
     });
   } catch (error) {

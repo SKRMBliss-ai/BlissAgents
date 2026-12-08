@@ -112,4 +112,4 @@ const runDailyDiscovery = async ({ apiKey, existingProspects, settings, excluded
   return found;
 };
 
-module.exports = { findBusinesses, runDailyDiscovery, scoreProspect };
+module.exports = { findBusinesses, runDailyDiscovery, scoreProspect, hasRealWebsite };

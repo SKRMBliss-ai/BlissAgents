@@ -1,3 +1,4 @@
+const { chooseAngle, ANGLES } = require('./offerAngles');
 const { researchWebsite } = require('./websiteResearch');
 
 const LOCAL_LANGUAGE_RULES = `
@@ -136,16 +137,27 @@ If you use this, value comes first, partnership second — never lead with the m
 `;
 };
 
-const draftEmailPrompt = ({ businessName, businessType, contactPerson, digitalGaps, recommendedService, research, notes, mindGymAppPotential, mindGymAppReason, mindGymAppProduct, feelingsCourseAffiliateFit, feelingsCourseAffiliateReason }) => `
+const LEGACY_PICK_ONE = `Across the branded-app opportunity and the affiliate opportunity above, choose AT MOST ONE to actually use as a secondary mention (never both in the same email) — whichever is the stronger, more natural fit. The email should still have exactly one clear primary story; a secondary mention, if any, must not turn the email into a list of everything we offer.`;
+
+// The email leads with one fixed idea. Everything else we offer stays out, apart from at most
+// one quiet resource when the cross-sell test above says it genuinely fits.
+const ONLY_THIS_IDEA = `This is the ONE primary idea of the email. Do not bring in any other offer as a second idea. The levels above now only decide whether ONE quiet resource may be mentioned in passing.`;
+const ideaSection = ({ angle, mindGymAppPotential, mindGymAppReason, mindGymAppProduct, feelingsCourseAffiliateFit, feelingsCourseAffiliateReason }) => {
+  const appBlock = mindGymAppBlock(mindGymAppPotential, mindGymAppReason, mindGymAppProduct);
+  const affiliateBlock = feelingsAffiliateBlock(feelingsCourseAffiliateFit, feelingsCourseAffiliateReason);
+  if (!angle) return `${appBlock}\n${affiliateBlock}\n\n${LEGACY_PICK_ONE}`;
+  if (angle === 'branded-app') return `${appBlock}\n${ONLY_THIS_IDEA} Do not mention the affiliate or revenue-share arrangement.`;
+  if (angle === 'affiliate') return `${affiliateBlock}\n${ONLY_THIS_IDEA} Do not mention the branded-app idea.`;
+  return `PRIMARY IDEA FOR THIS EMAIL: ${ANGLES[angle]?.brief || ''}\n${ONLY_THIS_IDEA}`;
+};
+
+const draftEmailPrompt = ({ businessName, businessType, contactPerson, digitalGaps, recommendedService, research, notes, mindGymAppPotential, mindGymAppReason, mindGymAppProduct, feelingsCourseAffiliateFit, feelingsCourseAffiliateReason, angle }) => `
 ${IDENTITY}
 
 Available resources (mention a link ONLY if there's a genuine, organic connection to this specific recipient — most emails should include none of these; never list more than one):
 ${RESOURCE_LINKS}
 ${crossSellTest}
-${mindGymAppBlock(mindGymAppPotential, mindGymAppReason, mindGymAppProduct)}
-${feelingsAffiliateBlock(feelingsCourseAffiliateFit, feelingsCourseAffiliateReason)}
-
-Across the branded-app opportunity and the affiliate opportunity above, choose AT MOST ONE to actually use as a secondary mention (never both in the same email) — whichever is the stronger, more natural fit. The email should still have exactly one clear primary story; a secondary mention, if any, must not turn the email into a list of everything we offer.
+${ideaSection({ angle, mindGymAppPotential, mindGymAppReason, mindGymAppProduct, feelingsCourseAffiliateFit, feelingsCourseAffiliateReason })}
 
 Write an email for:
 Business: ${businessName} (${businessType})
@@ -478,11 +490,16 @@ Return ONLY a JSON object: { "subject": "...", "body": "..." }.
 `;
 };
 
-const draftEmail = async (openai, { businessName, businessType, contactPerson, digitalGaps, recommendedService, research, notes, mindGymAppPotential, mindGymAppReason, mindGymAppProduct, feelingsCourseAffiliateFit, feelingsCourseAffiliateReason }) => {
+const draftEmail = async (openai, { businessName, businessType, contactPerson, digitalGaps, recommendedService, research, notes, mindGymAppPotential, mindGymAppReason, mindGymAppProduct, feelingsCourseAffiliateFit, feelingsCourseAffiliateReason, angle, website, webApp }) => {
+  // Callers that already chose the angle pass it in; otherwise it is chosen here.
+  const chosen = angle || chooseAngle({
+    businessName, businessType, website, webApp, notes, research,
+    gaps: { mindGymAppPotential, mindGymAppProduct, feelingsCourseAffiliateFit },
+  }).id;
   const isCreatorOrAgency = CREATOR_AND_AGENCY_TYPES.includes(businessType);
   const promptContent = isCreatorOrAgency
     ? draftCreatorOrAgencyPrompt({ businessName, businessType, contactPerson, digitalGaps, recommendedService, research })
-    : draftEmailPrompt({ businessName, businessType, contactPerson, digitalGaps, recommendedService, research, notes, mindGymAppPotential, mindGymAppReason, mindGymAppProduct, feelingsCourseAffiliateFit, feelingsCourseAffiliateReason });
+    : draftEmailPrompt({ businessName, businessType, contactPerson, digitalGaps, recommendedService, research, notes, mindGymAppPotential, mindGymAppReason, mindGymAppProduct, feelingsCourseAffiliateFit, feelingsCourseAffiliateReason, angle: chosen });
 
   const completion = await withRetry((client = openai) => client.chat.completions.create({
     model: client === openai ? AI_MODEL : 'gemini-2.5-flash',
@@ -493,7 +510,7 @@ const draftEmail = async (openai, { businessName, businessType, contactPerson, d
     temperature: 0.8,
   }));
   const result = extractJson(completion.choices[0].message.content);
-  return { ...result, body: result.body + emailFooter() };
+  return { ...result, body: result.body + emailFooter(), angle: chosen };
 };
 
 const draftFollowUpEmail = async (openai, { businessName, businessType, contactPerson, originalSubject, notes }) => {
@@ -522,5 +539,5 @@ const draftPromoEmail = async (openai, { businessName, businessType, contactPers
   return { ...result, body: result.body + emailFooter() };
 };
 
-module.exports = { generateIndustryResearch, suggestGaps, researchProspect, draftMessage, draftEmail, draftFollowUpEmail, draftPromoEmail };
+module.exports = { chooseAngle, generateIndustryResearch, suggestGaps, researchProspect, draftMessage, draftEmail, draftFollowUpEmail, draftPromoEmail };
 
