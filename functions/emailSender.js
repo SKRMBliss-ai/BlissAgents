@@ -186,8 +186,11 @@ const getTransporter = () => nodemailer.createTransport({
   tls: { rejectUnauthorized: false },
 });
 
-// Drafts written before the YouTube channel was renamed still carry the old handle.
-const withCurrentChannel = (text) => text.replace(/@Soulful(?:IntelligenceStudio|MindStudio)(?![A-Za-z])/g, '@soulfulmindstudiio');
+// Drafts written before the channel was renamed and the profile page moved still carry the old
+// YouTube handle and the old Twin Souls link; they are corrected as the email is sent.
+const withCurrentChannel = (text) => text
+  .replace(/@Soulful(?:IntelligenceStudio|MindStudio)(?![A-Za-z])/g, '@soulfulmindstudiio')
+  .replace(/skrmblissai\.in\/twinsouls(?![\w/-])/g, 'skrmblissai.in/about-us');
 
 const sendEmail = async ({ to, subject, body, fromName, trackingUrl }) => {
   body = withCurrentChannel(body);
