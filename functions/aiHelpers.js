@@ -277,6 +277,7 @@ ${researchBlock(research)}
 ${research ? 'Prefer gaps grounded in the research notes above. Fall back to typical patterns for this category only where the research is silent.' : 'You have not browsed their actual website — reason from typical patterns for this category.'} Suggest:
 1. 3-5 plausible "digitalGaps" (short phrases, e.g. "Website looks dated", "No AI enquiry chatbot", "Inconsistent Instagram posting", "No YouTube presence", "Low-quality product photography")
 2. ONE "recommendedService" — the single most relevant service to lead with (e.g. "AI enquiry assistant + website refresh")
+   We also now make YouTube explainer videos: we write the script, produce a short video and publish it on YouTube, explaining what the business does, who it is for and how to get in touch. This is an especially good lead idea when the business has no website or web app, because a YouTube video gives them a findable, shareable presence without building a site first. Recommend it by name ("YouTube explainer video") when it fits.
 ${WHITE_LABEL_APP_TYPES.includes(businessType) ? whiteLabelAppsBlock : ''}
 ${mindGymAppScoringGuide}
 Return ONLY a JSON object: { "digitalGaps": ["...", "..."], "recommendedService": "...", "mindGymAppPotential": 0-4, "mindGymAppProduct": "MindGym" | "HabitQuest" | "SimplyPiano" | null, "mindGymAppReason": "...", "feelingsCourseAffiliateFit": 0-4, "feelingsCourseAffiliateReason": "..." }

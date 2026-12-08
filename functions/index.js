@@ -15,6 +15,7 @@ const directoryImporter = require('./directoryImporter');
 const aiHelpers = require('./aiHelpers');
 const emailSender = require('./emailSender');
 const emailScraper = require('./emailScraper');
+const autopilot = require('./autopilot');
 
 const API_SECRETS = [
   'GEMINI_API_KEY', 'GOOGLE_PLACES_API_KEY', 'EMAIL_USER', 'EMAIL_PASS',
@@ -689,6 +690,21 @@ const sleep = (ms) => new Promise(resolve => setTimeout(resolve, ms));
 // Sends a small batch of already-approved emails, paced to look human (a few per
 // hour, capped per day) rather than firing the whole daily quota at once. Never
 // sends anything the user hasn't explicitly approved first.
+// Stocks the queue (emails, drafts, approvals) unless autopilot is switched off in settings.
+const runAutopilot = async (settings, todayIST) => {
+  if (settings.autoApprove === false) return null;
+  try {
+    return await autopilot.stockQueue({
+      store, settings, today: todayIST,
+      scrape: emailScraper.scrapeSite,
+      enrich: (prospect) => (HAS_AI_KEY ? enrichProspect(getOpenAI(), prospect) : {}),
+    });
+  } catch (error) {
+    console.error('[autopilot] failed:', error.message);
+    return null;
+  }
+};
+
 const sendApprovedBatch = async ({ force = false } = {}) => {
   const settings = await store.loadSettings();
   const now = new Date();
@@ -706,6 +722,8 @@ const sendApprovedBatch = async ({ force = false } = {}) => {
   if (remaining <= 0) return { sent: 0, reason: 'daily limit reached' };
 
   const batchSize = Math.min(settings.emailsPerBatch ?? 2, remaining);
+  const autopilotReport = await runAutopilot(settings, todayIST);
+  if (autopilotReport) console.log('[autopilot]', JSON.stringify(autopilotReport));
   const prospects = await store.loadProspects();
   // Unified queue: first-time approved emails and approved follow-up nudges
   // compete for the same paced batch slots, ordered by whichever was approved
@@ -772,7 +790,7 @@ const sendApprovedBatch = async ({ force = false } = {}) => {
   }
 
   await store.saveSettings({ ...settings, emailsSentToday: emailsSentToday + sentCount, emailSendDate: todayIST });
-  const result = { sent: sentCount, queueSize: queue.length, hourIST };
+  const result = { sent: sentCount, queueSize: queue.length, hourIST, ...(autopilotReport && { autopilot: autopilotReport }) };
   if (sendErrors.length) result.errors = sendErrors;
   if (sentCount === 0 && queue.length === 0) result.reason = 'queue is empty — no approved emails pending';
   return result;
@@ -791,7 +809,7 @@ app.post('/api/outreach/send-approved-batch', async (req, res) => {
 });
 
 exports.sendApprovedEmailBatch = onSchedule(
-  { schedule: '0 9,11,13,15,17,19 * * *', timeZone: 'Asia/Kolkata', secrets: ['EMAIL_USER', 'EMAIL_PASS'] },
+  { schedule: '0 9,11,13,15,17,19 * * *', timeZone: 'Asia/Kolkata', secrets: ['EMAIL_USER', 'EMAIL_PASS', ...DISCOVERY_SECRETS], timeoutSeconds: 540, memory: '512MiB' },
   async () => {
     try {
       const result = await sendApprovedBatch();

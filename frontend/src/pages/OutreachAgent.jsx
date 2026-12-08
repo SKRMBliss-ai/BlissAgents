@@ -1457,6 +1457,17 @@ function OutreachAgent() {
               )}
             </div>
           )}
+          <label className="flex items-start gap-2 text-xs text-gray-300">
+            <input
+              type="checkbox" className="mt-0.5"
+              checked={settings.autoApprove !== false}
+              onChange={e => { setSettings(s => ({ ...s, autoApprove: e.target.checked })); saveSettings({ autoApprove: e.target.checked }); }}
+            />
+            <span>
+              <span className="font-semibold text-white">Autopilot</span>: finds emails, writes drafts and approves the best fits so the queue never runs empty.
+              Daily limit and batch size below still apply, and recurring promo emails always need your approval.
+            </span>
+          </label>
           <div className="flex flex-wrap gap-4 items-end">
             <div>
               <label className="block text-xs text-gray-400 mb-1">Daily limit</label>

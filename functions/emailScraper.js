@@ -67,4 +67,30 @@ const scrapeEmailFromWebsite = async (websiteUrl) => {
   return null;
 };
 
-module.exports = { scrapeEmailFromWebsite, extractEmails };
+// Signs that a business already has online booking, ordering, accounts or an app.
+const WEB_APP_SIGNALS = /book (now|online|a (table|appointment|session|class|room|stay))|online booking|reserve (a )?table|order online|add to cart|checkout|download (our|the) app|play\.google\.com\/store|apps\.apple\.com|calendly\.com|booksy|opentable|resy\.com|fresha|mindbody|bookeo|zenoti|member (login|portal)|student portal|client portal/i;
+const detectWebApp = (html) => WEB_APP_SIGNALS.test(html || '');
+
+// Like scrapeEmailFromWebsite, but also reports whether the homepage shows a web app.
+const scrapeSite = async (websiteUrl) => {
+  const result = { email: null, hasWebApp: false };
+  let base;
+  try {
+    base = new URL(websiteUrl.startsWith('http') ? websiteUrl : `https://${websiteUrl}`);
+  } catch (e) {
+    return result;
+  }
+  for (const path of ['', '/contact', '/contact-us', '/about', '/about-us']) {
+    try {
+      const html = await fetchWithTimeout(new URL(path, base).toString());
+      if (path === '') result.hasWebApp = detectWebApp(html);
+      const emails = extractEmails(html);
+      if (emails.length > 0) { result.email = emails[0]; return result; }
+    } catch (e) {
+      continue;
+    }
+  }
+  return result;
+};
+
+module.exports = { scrapeEmailFromWebsite, scrapeSite, detectWebApp, extractEmails };

@@ -23,9 +23,20 @@ const FIELD_MASK = [
 // Scores a place for "good prospect" fit: no website (likely needs digital help),
 // a moderate review count (established enough to have money, not yet a saturated
 // giant that already has marketing sorted), and a decent price level (paying capacity).
+const NOT_A_SITE = ['facebook.com', 'instagram.com', 'linktr.ee', 'wa.me', 'whatsapp.com', 'youtube.com', 'youtu.be', 'tiktok.com', 'twitter.com', 'x.com', 'business.site'];
+const hasRealWebsite = (uri) => {
+  if (!uri) return false;
+  try {
+    const host = new URL(uri).hostname.replace(/^www\./, '');
+    return !NOT_A_SITE.some(d => host === d || host.endsWith(`.${d}`));
+  } catch (e) {
+    return true;
+  }
+};
+
 const scoreProspect = (place) => {
   let score = 0;
-  if (!place.websiteUri) score += 3;
+  if (!hasRealWebsite(place.websiteUri)) score += 3;
   const ratingCount = place.userRatingCount || 0;
   if (ratingCount >= 5 && ratingCount <= 150) score += 2;
   else if (ratingCount > 150 && ratingCount <= 400) score += 1;
