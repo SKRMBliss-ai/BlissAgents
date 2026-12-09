@@ -1,7 +1,7 @@
 // Sign-in for the whole app, shared by the Cloud Function and the local backend.
-// Shruti and Sim get everything; Rashmi gets only the Work Tracker.
-// Shruti's and Sim's logins live in logins.json (password hashes only, not in git),
-// created with: node set-logins.js
+// Everyone signs in with a login from logins.json (password hashes only, not in git),
+// created with: node set-logins.js. A login with "role": "tracker" sees only the Work Tracker;
+// every other login sees everything.
 const crypto = require('crypto');
 const fs = require('fs');
 const path = require('path');
@@ -10,11 +10,6 @@ const LOGINS_FILE = path.join(__dirname, 'logins.json');
 const TOKEN_DAYS = 30;
 const MAX_FAILURES = 10;
 const LOCK_MS = 15 * 60 * 1000;
-
-const RASHMI = {
-  name: 'Rashmi', role: 'tracker', email: 'removed@example.invalid', salt: 'removed',
-  hash: 'removed',
-};
 
 // Reachable without signing in: the sign-in itself, the open-tracking pixel inside
 // sent emails, and tracker files (their random names cannot be guessed, and
@@ -29,11 +24,11 @@ const registerAuth = (app, loginsFile = LOGINS_FILE) => {
   const loadUsers = () => {
     let admins = [];
     try {
-      admins = JSON.parse(fs.readFileSync(loginsFile, 'utf8')).map(u => ({ ...u, role: 'admin' }));
+      admins = JSON.parse(fs.readFileSync(loginsFile, 'utf8')).map(u => ({ ...u, role: u.role === 'tracker' ? 'tracker' : 'admin' }));
     } catch (error) {
       if (error.code !== 'ENOENT') console.error('logins file:', error.message);
     }
-    return [...admins, RASHMI];
+    return admins;
   };
 
   // Changing a password changes the hash, which signs that person out everywhere.
@@ -50,7 +45,7 @@ const registerAuth = (app, loginsFile = LOGINS_FILE) => {
   const failures = new Map();
 
   app.post('/api/login', (req, res) => {
-    // Shruti and Sim sign in with a username, Rashmi with an email address.
+    // People sign in with their username (or an email address, if their login has one).
     const id = String(req.body?.username || '').trim().toLowerCase();
     const failed = failures.get(id);
     if (failed?.count >= MAX_FAILURES && failed.until > Date.now()) {
