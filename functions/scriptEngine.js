@@ -1,40 +1,45 @@
-// Script engine: turns a book, a course outline or notes into a calm, emotionally powerful
-// spoken script, one section at a time so that each step stays within the time limit of
-// a web request. Every function takes `complete({ system, user, temperature, maxTokens })`
+// Script engine: turns a book, a course outline or notes about any self-help or spiritual
+// topic into a spoken script, one section at a time so each step stays within the time limit
+// of a web request. Every function takes `complete({ system, user, temperature, maxTokens })`
 // and returns the model's text, so it can be tested without calling an AI service.
 
 const WORDS_PER_MINUTE = 140;
 const MIN_MINUTES = 10;
 const MAX_MINUTES = 20;
 
-// What the best scripts have in common, written as instructions for the writer.
+// Principles, not a template: the topic decides the shape, the tone and the examples.
 const STYLE_GUIDE = `
-You write spoken scripts for calm, emotionally powerful teaching videos. The listener is one person, alone, who needs to feel understood. These are the habits of the style:
+You write spoken scripts for videos about self-help, spiritual and personal-growth topics. A script works when a real person thinks "someone finally said it plainly", not when it sounds poetic.
 
-VOICE
-- Warm, wise and unhurried, like a trusted friend sitting beside the listener. Speak to "you". Use "we" when sharing a struggle everyone has.
-- Never preachy, never dramatic, never hype. Gentle humour is welcome ("It's almost funny, isn't it?").
-- Plain, everyday words. No jargon, no Sanskrit or technical terms unless explained in one line.
+START WITH THE TOPIC AND THE PERSON
+- Work out who is listening and what they are going through right now. Assume a complete beginner who has never read anything on this subject.
+- Let the topic decide everything else: how it opens, how it moves, the tone, the examples. A practical habit, a grief, a mantra, a lesson on letting go and a story each need a different script. Do not use a stock format, and do not copy the shape of any sample you have seen.
 
-SHAPE AND RHYTHM
-- Short paragraphs. Many are a single sentence. A one-line paragraph is a pause for the listener to breathe.
-- Questions the listener answers silently: "When was the last time...?" "What if...?" "Is that really living, or a slow disappearing?"
-- Contrast and gentle paradox: not X, but Y. "By being less available to the noise, you become more available to your life."
-- Repetition on purpose: one phrase returns at the end of sections, and the final lines echo the opening.
-- Move from the listener's own everyday moments, to the deeper idea, to the relief of seeing it differently.
+SIMPLE FIRST
+- Use everyday words a 12-year-old knows. Short, clear sentences. One idea at a time.
+- If a special term is unavoidable (ego, karma, surrender, witness, samskara), explain it in one plain sentence the first time, with something from ordinary life.
+- Give every idea a small, real, concrete example: what it looks like on an ordinary Tuesday.
+- Never pile up abstract words ("consciousness", "essence", "your authentic self") without saying what they look like in real life.
+- Someone half-listening while washing up should still follow every sentence.
 
-IMAGES
-- One fresh, concrete image per idea, taken from ordinary life (a borrowed coat, a river, a courtroom in the head, a child building a sandcastle). Explain the idea through the image, then return to the listener's life.
-- Never reuse an image that appears in the source material.
+POWER COMES FROM TRUTH AND DETAIL
+- Say the thing people feel but rarely say out loud. Name the real moments: rereading a message, the smile put on for others, the thought that arrives at 2 a.m.
+- Specific beats general. "You check your phone before you check how you feel" says more than "we are disconnected from ourselves".
+- Be honest about what is hard and what nobody can promise. Never promise a cure, a transformation or healing. If the topic touches serious distress, include one kind sentence about speaking to a qualified professional.
+- Let emotion come from being precise. Do not announce it ("this is deeply powerful") and do not use big words to sound deep.
 
-EMOTION
-- Name the fear honestly ("These are not silly questions."). Say when something is hard ("I won't pretend this is easy.").
-- Include the caution that stops a misreading ("Please don't misunderstand...").
-- Be gentle on setbacks: practising, not failing.
-- End hope with something small and doable, never a promise of a cure. Never claim to heal, cure or transform lives. When a topic touches children's or mental health, include a short, kind line to seek a qualified professional if the difficulty continues.
+SOUND LIKE A PERSON, NOT AN AI
+- Write the way a thoughtful person really talks to one friend: contractions, plain phrasing, an occasional light touch of humour.
+- Vary the rhythm naturally. Some sentences are long and winding, some are four words. Do not make every paragraph one line, and do not repeat the same pattern in every section.
+- Do not invent stories about the narrator, and do not invent facts, studies, statistics or quotes. Use everyday scenes introduced as "picture someone who..." or "maybe you've been there".
+- Avoid the usual machine habits: "Let's dive in", "In a world where", "In today's fast-paced world", "It's not X, it's Y" used again and again, groups of three used as a reflex, "journey", "tapestry", "unlock", "embrace", "navigate", "delve", "profound", "you are enough" as a slogan, "Imagine..." as an opener more than once, a question at the end of every section, and a neat moral at the end of every section. Do not use em dashes.
+- Not every section needs to end on a quotable line. Sometimes just stop when the thought is done.
+
+SPOKEN, NOT WRITTEN
+- This will be read aloud by a voice. No headings, lists, brackets, emojis or stage directions. Write numbers the way they are spoken.
 
 ORIGINALITY
-- The source is only material to understand. Explain its ideas in completely new words and new examples. Never copy or closely follow sentences from it. At most one short quotation (under 15 words) with its author named.
+- The source is only material to understand. Explain its ideas in completely new words and with new examples. Never copy or closely follow its sentences. At most one short quotation (under 15 words) with its author named.
 `;
 
 const clamp = (n, lo, hi) => Math.min(hi, Math.max(lo, n));
@@ -66,7 +71,7 @@ const condense = (complete, { chunk, brief }) => complete({
   user: `${brief ? `The script will focus on: ${brief}\n\n` : ''}Read this part of the source and write notes of at most 350 words:
 - the main teachings and arguments, in your own words (no copied sentences)
 - any story, example or practice it uses, in one line each
-- the emotional heart of it: what the reader is struggling with, and what shifts for them
+- what the reader is struggling with, and what shifts for them
 
 SOURCE:
 ${chunk}`,
@@ -74,7 +79,8 @@ ${chunk}`,
   maxTokens: 700,
 });
 
-// Plans the whole script: title, emotional arc and sections with a share of the length.
+// Plans the whole script around this topic: who it is for, the one simple idea, the shape,
+// the tone and the sections, with a share of the length each.
 const makeOutline = async (complete, { notes, brief, minutes, title, voice }) => {
   const total = clamp(Math.round(minutes), MIN_MINUTES, MAX_MINUTES) * WORDS_PER_MINUTE;
   const sections = minutes <= 13 ? '5 or 6' : minutes <= 17 ? '6 or 7' : '7 or 8';
@@ -85,18 +91,23 @@ ${title ? `Working title: ${title}\n` : ''}${brief ? `Focus requested: ${brief}\
 Material to draw on (notes):
 ${notes}
 
+Think about this topic first. Who is the beginner listening, and what are they feeling right now? What is the one simple idea they should leave with? What shape and tone would suit THIS topic best?
+
 Return JSON:
 {
- "title": "a strong, emotional title (max 8 words)",
- "subtitle": "one line promise",
+ "title": "a clear, human title (max 8 words) that a person would actually click",
+ "subtitle": "one plain line promise",
  "altTitles": ["three other title options"],
- "coreIdea": "the one idea the whole script serves, in one sentence",
- "arc": "how the listener's feeling moves, from start to end, in one or two sentences",
- "refrain": "a short phrase that returns at the end of sections",
- "closingLine": "the final line, echoing the opening",
- "sections": [ { "name": "short name", "purpose": "what this section does for the listener", "ideas": ["2 to 4 ideas, in your own words"], "image": "one fresh everyday image not used in the source", "share": 0.15 } ]
+ "topicType": "what kind of topic this is, in a few words",
+ "listener": "who is listening and what they feel right now, in one or two sentences",
+ "bigIdea": "the one simple idea, in words a child could repeat, in one sentence",
+ "shape": "how this script moves, chosen for this topic, in one or two sentences",
+ "tone": "the tone that suits this topic, in a few plain words",
+ "voiceDirection": "one or two sentences of direction for the narrator: pace, warmth, pauses, fitting this topic",
+ "ending": "what the listener should be left feeling or able to do at the end",
+ "sections": [ { "name": "short name", "purpose": "what this section does for the listener", "ideas": ["2 to 4 ideas, in your own words"], "example": "one concrete everyday scene or comparison, in simple terms", "share": 0.15 } ]
 }
-Use ${sections} sections. The first is a hook that begins with a question or a moment from the listener's day. The last is a short practice for the listener and the closing line. Shares must add up to 1.`,
+Use ${sections} sections, or fewer or more if the topic needs it. Open in whatever way suits the topic. Shares must add up to 1.`,
     temperature: 0.7,
     maxTokens: 1800,
   });
@@ -109,7 +120,7 @@ Use ${sections} sections. The first is a hook that begins with a question or a m
 };
 
 // Writes one section. `previous` is the end of what has been written so far.
-const writeSection = async (complete, { outline, index, previous, voice }) => {
+const writeSection = async (complete, { outline, index, previous }) => {
   const section = outline.sections[index];
   const last = index === outline.sections.length - 1;
   const text = await complete({
@@ -117,42 +128,41 @@ const writeSection = async (complete, { outline, index, previous, voice }) => {
     user: `You are writing section ${index + 1} of ${outline.sections.length} of a spoken script titled "${outline.title}".
 
 THE WHOLE SCRIPT
-Core idea: ${outline.coreIdea}
-Emotional arc: ${outline.arc}
-Refrain that returns: ${outline.refrain}
+Topic: ${outline.topicType || 'self-help'}
+Listener: ${outline.listener || 'a beginner'}
+The one simple idea: ${outline.bigIdea || outline.coreIdea || ''}
+Shape: ${outline.shape || ''}
+Tone: ${outline.tone || 'warm and plain'}
 All sections: ${outline.sections.map((s, i) => `${i + 1}. ${s.name}`).join(' | ')}
 
 THIS SECTION: "${section.name}"
 Purpose: ${section.purpose}
 Ideas to cover (in new words): ${(section.ideas || []).join('; ')}
-Image to build it around: ${section.image || 'one fresh everyday image'}
+Example to build it around: ${section.example || section.image || 'one concrete everyday scene'}
 Length: about ${section.words} words.
-${previous ? `\nThe script so far ends with:\n"""${previous}"""\nContinue naturally from there. Do not repeat what was said.` : '\nThis is the opening: start with a question or a small, familiar moment from the listener\'s day. No greeting and no introduction.'}
-${last ? `\nThis is the final section. Include a short practice of two or three gentle steps (breath, a hand on the heart, one or two questions) and end exactly on this closing line: "${outline.closingLine}"` : '\nEnd the section on a line that leads the listener into the next idea. Do not conclude the whole script.'}
+${previous ? `\nThe script so far ends with:\n"""${previous}"""\nContinue naturally from there. Do not repeat what was said, and do not use the same pattern as the part before.` : `\nThis is the opening. Begin the way the shape describes, in a way that suits this topic. No greeting and no introduction of yourself or the video.`}
+${last ? `\nThis is the final section. End the way this describes: ${outline.ending || 'with something the listener can do or feel'}. Do not add a generic moral or slogan at the end.` : '\nEnd the section where the thought is complete, so the next section can follow. Do not conclude the whole script.'}
 
-Write only the narration, in short paragraphs with blank lines between them. No headings, no stage directions, no lists, no markdown, no quotation of the instructions.`,
-    temperature: 0.85,
+Write only the narration, in paragraphs with blank lines between them. No headings, no stage directions, no lists, no markdown. Keep every sentence easy to follow for a beginner.`,
+    temperature: 0.8,
     maxTokens: Math.round(section.words * 2) + 300,
   });
-  return text.replace(/^["'\s]+|["'\s]+$/g, '').replace(/\n{3,}/g, '\n\n');
+  return text.replace(/^["'\s]+|["'\s]+$/g, '').replace(/—/g, ',').replace(/\n{3,}/g, '\n\n');
 };
 
-const VOICE_LINES = {
-  male: 'Calm, warm, thoughtful male narration. Speak naturally, like a wise friend sitting beside the listener. A slightly slow pace. Pause briefly after reflective lines and longer between sections. Sound relaxed and reassuring, never dramatic, never whispering. Let the important sentences breathe.',
-  female: 'Calm, warm, thoughtful female narration. Speak naturally, like a wise friend sitting beside the listener. A slightly slow pace. Pause briefly after reflective lines and longer between sections. Sound relaxed and reassuring, never dramatic, never whispering. Let the important sentences breathe.',
-};
-
-// Joins the written sections into one document.
+// Joins the written sections into one document, with direction for the voice.
 const assemble = ({ outline, sections, voice }) => {
   const body = sections.join('\n\n---\n\n');
   const words = wordCount(body);
+  const narrator = voice === 'female' ? 'Female' : 'Male';
+  const direction = outline.voiceDirection || 'Warm and natural, at an unhurried pace, with short pauses after important thoughts.';
   return {
     title: outline.title,
     subtitle: outline.subtitle || '',
     altTitles: outline.altTitles || [],
     words,
     minutes: Math.round((words / WORDS_PER_MINUTE) * 10) / 10,
-    text: `[VOICE INSTRUCTIONS: ${VOICE_LINES[voice] || VOICE_LINES.male}]\n\n${body}\n`,
+    text: `[VOICE INSTRUCTIONS: ${narrator} narrator. ${direction}]\n\n${body}\n`,
   };
 };
 

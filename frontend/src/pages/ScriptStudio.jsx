@@ -124,10 +124,9 @@ function ScriptStudio({ me }) {
         const previous = written.join('\n\n').slice(-1200);
         written.push((await post('/section', { outline, index: i, previous })).text);
       }
-      const voiceLine = voice === 'female'
-        ? 'Calm, warm, thoughtful female narration.'
-        : 'Calm, warm, thoughtful male narration.';
-      const header = `[VOICE INSTRUCTIONS: ${voiceLine} Speak naturally, like a wise friend sitting beside the listener. A slightly slow pace. Pause briefly after reflective lines and longer between sections. Sound relaxed and reassuring, never dramatic, never whispering. Let the important sentences breathe.]`;
+      const narrator = voice === 'female' ? 'Female' : 'Male';
+      const direction = outline.voiceDirection || 'Warm and natural, at an unhurried pace, with short pauses after important thoughts.';
+      const header = `[VOICE INSTRUCTIONS: ${narrator} narrator. ${direction}]`;
       setResult({ title: outline.title, subtitle: outline.subtitle, altTitles: outline.altTitles || [], text: `${header}\n\n${written.join('\n\n---\n\n')}\n` });
     } catch (e) {
       setError(e.message);
