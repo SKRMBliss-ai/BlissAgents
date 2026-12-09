@@ -21,12 +21,19 @@ SIMPLE FIRST
 - Give every idea a small, real, concrete example: what it looks like on an ordinary Tuesday.
 - Never pile up abstract words ("consciousness", "essence", "your authentic self") without saying what they look like in real life.
 - Someone half-listening while washing up should still follow every sentence.
+- Beautiful, poetic lines are welcome when they carry the idea. But every poetic thought must be followed straight away by a plain explanation or a relatable example, so the listener thinks "this is exactly what happens in my life" and not "that sounds lovely, but what does it mean?".
 
 POWER COMES FROM TRUTH AND DETAIL
 - Say the thing people feel but rarely say out loud. Name the real moments: rereading a message, the smile put on for others, the thought that arrives at 2 a.m.
 - Specific beats general. "You check your phone before you check how you feel" says more than "we are disconnected from ourselves".
 - Be honest about what is hard and what nobody can promise. Never promise a cure, a transformation or healing. If the topic touches serious distress, include one kind sentence about speaking to a qualified professional.
 - Let emotion come from being precise. Do not announce it ("this is deeply powerful") and do not use big words to sound deep.
+
+STORIES
+- People remember stories. Where a story would make an idea land, tell one: an ordinary person in a specific everyday situation, a small turning point, then a plain link back to the idea. A few lines to a short paragraph is enough.
+- Introduce them as examples, not as fact: "Picture a woman called Meera...", "Think of a man who...", "Maybe you know someone like this." Never present one as a true event, a client, or the narrator's own experience.
+- Use them only where they help. Do not force a story into every section. At most one per section, and some sections need none. A forced story is worse than no story.
+- Keep people and places ordinary and believable. Vary names and settings so they suit the listener.
 
 SOUND LIKE A PERSON, NOT AN AI
 - Write the way a thoughtful person really talks to one friend: contractions, plain phrasing, an occasional light touch of humour.
@@ -105,7 +112,7 @@ Return JSON:
  "tone": "the tone that suits this topic, in a few plain words",
  "voiceDirection": "one or two sentences of direction for the narrator: pace, warmth, pauses, fitting this topic",
  "ending": "what the listener should be left feeling or able to do at the end",
- "sections": [ { "name": "short name", "purpose": "what this section does for the listener", "ideas": ["2 to 4 ideas, in your own words"], "example": "one concrete everyday scene or comparison, in simple terms", "share": 0.15 } ]
+ "sections": [ { "name": "short name", "purpose": "what this section does for the listener", "ideas": ["2 to 4 ideas, in your own words"], "example": "one concrete everyday scene or comparison, in simple terms", "story": "a short story idea (who, what happens, the small turning point) if a story would help this section, otherwise an empty string", "share": 0.15 } ]
 }
 Use ${sections} sections, or fewer or more if the topic needs it. Open in whatever way suits the topic. Shares must add up to 1.`,
     temperature: 0.7,
@@ -139,6 +146,8 @@ THIS SECTION: "${section.name}"
 Purpose: ${section.purpose}
 Ideas to cover (in new words): ${(section.ideas || []).join('; ')}
 Example to build it around: ${section.example || section.image || 'one concrete everyday scene'}
+${section.story ? `Story to tell here, briefly and simply, introduced as an example (not as a true event): ${section.story}` : 'No story needed in this section.'}
+If you use a poetic line, follow it at once with a plain explanation or a relatable example.
 Length: about ${section.words} words.
 ${previous ? `\nThe script so far ends with:\n"""${previous}"""\nContinue naturally from there. Do not repeat what was said, and do not use the same pattern as the part before.` : `\nThis is the opening. Begin the way the shape describes, in a way that suits this topic. No greeting and no introduction of yourself or the video.`}
 ${last ? `\nThis is the final section. End the way this describes: ${outline.ending || 'with something the listener can do or feel'}. Do not add a generic moral or slogan at the end.` : '\nEnd the section where the thought is complete, so the next section can follow. Do not conclude the whole script.'}
