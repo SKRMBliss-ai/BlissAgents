@@ -16,6 +16,7 @@ const aiHelpers = require('./aiHelpers');
 const emailSender = require('./emailSender');
 const emailScraper = require('./emailScraper');
 const autopilot = require('./autopilot');
+const scriptEngine = require('./scriptEngine');
 
 const API_SECRETS = [
   'GEMINI_API_KEY', 'GOOGLE_PLACES_API_KEY', 'EMAIL_USER', 'EMAIL_PASS',
@@ -685,6 +686,45 @@ app.post('/api/outreach/find-freelancers', async (req, res) => {
     res.status(500).json({ error: error.message });
   }
 });
+
+// Script engine: three short steps (read, plan, write a section), so no request runs long.
+const scriptRoute = (handler) => async (req, res) => {
+  if (!HAS_AI_KEY) return res.status(500).json({ error: 'No AI API key configured (set GEMINI_API_KEY or GROQ_API_KEY secret)' });
+  try {
+    const openai = getOpenAI();
+    res.json(await handler(req.body || {}, (request) => aiHelpers.complete(openai, request)));
+  } catch (error) {
+    console.error('script engine error:', error);
+    res.status(500).json({ error: error.message });
+  }
+};
+const clean = (value, max) => String(value || '').slice(0, max);
+const MAX_SOURCE_CHARS = 14000;
+
+app.post('/api/scripts/condense', scriptRoute(async (body, complete) => {
+  const chunk = clean(body.chunk, MAX_SOURCE_CHARS);
+  if (chunk.trim().length < 200) throw new Error('There is not enough text to read.');
+  return { notes: await scriptEngine.condense(complete, { chunk, brief: clean(body.brief, 500) }) };
+}));
+
+app.post('/api/scripts/outline', scriptRoute(async (body, complete) => {
+  const notes = clean(body.notes, 16000);
+  if (notes.trim().length < 100) throw new Error('Add some course details, notes or book text first.');
+  const minutes = Math.min(scriptEngine.MAX_MINUTES, Math.max(scriptEngine.MIN_MINUTES, Number(body.minutes) || 15));
+  const outline = await scriptEngine.makeOutline(complete, {
+    notes, minutes, brief: clean(body.brief, 500), title: clean(body.title, 120), voice: body.voice === 'female' ? 'female' : 'male',
+  });
+  return { outline };
+}));
+
+app.post('/api/scripts/section', scriptRoute(async (body, complete) => {
+  const { outline } = body;
+  const index = Number(body.index);
+  if (!Array.isArray(outline?.sections) || !Number.isInteger(index) || index < 0 || index >= outline.sections.length) {
+    throw new Error('That section does not exist.');
+  }
+  return { text: await scriptEngine.writeSection(complete, { outline, index, previous: clean(body.previous, 1500) }) };
+}));
 
 // 256MiB (the default) was getting OOM-killed on the /research endpoint —
 // fetching a few pages of a prospect's site plus the rest of the app's normal

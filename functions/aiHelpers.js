@@ -513,6 +513,17 @@ const draftEmail = async (openai, { businessName, businessType, contactPerson, d
   return { ...result, body: result.body + emailFooter(), angle: chosen };
 };
 
+// One plain request to the model, with the same retry and Gemini fallback as the rest.
+const complete = async (openai, { system, user, temperature = 0.8, maxTokens }) => {
+  const completion = await withRetry((client = openai) => client.chat.completions.create({
+    model: client === openai ? AI_MODEL : 'gemini-2.5-flash',
+    messages: [{ role: 'system', content: system }, { role: 'user', content: user }],
+    temperature,
+    ...(maxTokens && { max_tokens: maxTokens }),
+  }));
+  return (completion.choices[0].message.content || '').trim();
+};
+
 const draftFollowUpEmail = async (openai, { businessName, businessType, contactPerson, originalSubject, notes }) => {
   const completion = await withRetry((client = openai) => client.chat.completions.create({
     model: client === openai ? AI_MODEL : 'gemini-2.5-flash',
@@ -539,5 +550,5 @@ const draftPromoEmail = async (openai, { businessName, businessType, contactPers
   return { ...result, body: result.body + emailFooter() };
 };
 
-module.exports = { chooseAngle, generateIndustryResearch, suggestGaps, researchProspect, draftMessage, draftEmail, draftFollowUpEmail, draftPromoEmail };
+module.exports = { complete, chooseAngle, generateIndustryResearch, suggestGaps, researchProspect, draftMessage, draftEmail, draftFollowUpEmail, draftPromoEmail };
 

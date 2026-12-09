@@ -6,6 +6,7 @@ import FBAgent from './pages/FBAgent';
 import YTAgent from './pages/YTAgent';
 import OutreachAgent from './pages/OutreachAgent';
 import Tracker from './pages/Tracker';
+import ScriptStudio from './pages/ScriptStudio';
 import Login from './pages/Login';
 import { readSession, saveSession, signOut } from './auth';
 
@@ -66,6 +67,10 @@ function App() {
                 <span className="w-2 h-2 rounded-full bg-red-400" />
                 <span>YouTube Agent</span>
               </Link>
+              <Link to="/script-studio" className="flex items-center space-x-1.5 px-3 py-1.5 rounded-xl text-gray-300 hover:text-amber-300 hover:bg-amber-500/10 border border-transparent hover:border-amber-500/20 transition-all text-xs sm:text-sm font-medium">
+                <span className="w-2 h-2 rounded-full bg-amber-400" />
+                <span>Script Studio</span>
+              </Link>
               {signOutButton}
             </div>
           </div>
@@ -79,6 +84,7 @@ function App() {
             <Route path="/yt-agent" element={<YTAgent />} />
             <Route path="/outreach-agent" element={<OutreachAgent />} />
             <Route path="/tracker" element={<Tracker me={session.name} />} />
+            <Route path="/script-studio" element={<ScriptStudio me={session.name} />} />
             <Route path="*" element={<Navigate to="/tracker" replace />} />
           </Routes>
         </main>
