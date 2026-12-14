@@ -213,25 +213,36 @@ Return ONLY a JSON object: { "subject": "...", "body": "..." } — subject shoul
 const draftPromoPrompt = ({ businessName, businessType, contactPerson, notes }) => `
 ${IDENTITY}
 
-We emailed this contact a while back about digital/product work. This is a separate, later email — sharing something else we've made, unrelated to that first email: Smriti's work in emotional intelligence and mind training. This should read as a warm, genuine share from someone proud of what they built, never a sales blast, never a repeat of the earlier pitch.
+Write a PROMO email to someone we have already emailed once. It is a gentle cross-sell of our own courses and music, not a business pitch.
 
-What we've made in this space:
-${RESOURCE_LINKS}
+RECIPIENT: ${businessName} (${businessType})
+Contact person: ${contactPerson || 'unknown'}
+What we know (location, notes): ${notes || 'none'}
 
-Write a short email for:
-Business: ${businessName} (${businessType})
-Contact person: ${contactPerson || 'the owner'}
-Notes / location info: ${notes || 'none'}
+LANGUAGE: the prospect's local language (English if in India or an English-speaking country).
+LENGTH: 90-140 words. Warm, plain, in the sisters' own voice. No buzzwords, no attachments, no mockups.
 
-MANDATORY LANGUAGE RULE: Write in the prospect's local language (unless in India or an English-speaking country, in which case write in English).
+PICK ONE main offer that fits them:
+- Feelings & Emotions course: parents, teachers, counsellors, wellness or people-facing work
+  https://www.skrmblissai.in/feelingsandemotioncourse
+- Meditation Course (step-by-step focus training): students, coaches, yoga studios, busy professionals
+  https://www.skrmblissai.in/meditation-course
+- Kids Mind Gym: schools, tuition centres, parent or kids businesses
+  https://www.skrmblissai.in/mindgymforkids
+Then add ONE short line with the two free tastes:
+- Mantras with lyrics and meaning: https://www.skrmblissai.in/mantras
+- Meditation music: https://www.skrmblissai.in/meditation-music
 
-Rules:
-- Salutation: "Hi [FirstName]," (or local language equivalent) if a real contact person name was given, otherwise "Hi there,".
-- Briefly acknowledge we wrote before, in passing, without repeating what that email said.
-- Mention ONLY ONE of the resources above — whichever has the most plausible, organic fit for this recipient.
-- Include that one resource's link naturally in a sentence.
-- Warm, low-key, personal tone in the prospect's local language.
-- End warmly and low-pressure. This is the LAST line of your response — do NOT add a sign-off after it; that's added automatically afterward.
+STRUCTURE
+1. Subject under 50 characters, specific, no ALL CAPS, emoji or "free!!!".
+2. Greeting, then one sentence on why this may suit them, using only the facts above.
+3. One or two sentences on what the offer helps with.
+4. One clear link for the main offer, as a plain URL.
+5. The mantra and music line.
+Do NOT write a sign-off or an unsubscribe line; both are added automatically.
+
+NEVER: invent prices, discounts, deadlines, testimonials or results; promise health or therapy outcomes;
+claim we visited their premises or used their product; mention more than one paid offer; leave placeholders.
 
 Return ONLY a JSON object: { "subject": "...", "body": "..." }.
 `;
@@ -547,7 +558,9 @@ const draftPromoEmail = async (openai, { businessName, businessType, contactPers
     temperature: 0.8,
   }));
   const result = extractJson(completion.choices[0].message.content);
-  return { ...result, body: result.body + emailFooter() };
+  // Tracking tags and the opt-out line are added here so they are never left out.
+  const body = result.body.trim().replace(/https:\/\/www\.skrmblissai\.in\/[a-z-]+/g, '$&?utm_source=outreach&utm_campaign=promo');
+  return { ...result, body: `${body}\n\nShruti & Smriti\n\nNot for you? Reply 'stop' and we won't write again.` };
 };
 
 module.exports = { complete, chooseAngle, generateIndustryResearch, suggestGaps, researchProspect, draftMessage, draftEmail, draftFollowUpEmail, draftPromoEmail };

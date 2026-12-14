@@ -32,7 +32,7 @@ const isFollowUpDue = (p, today) => p.emailSentAt && !p.followUpApproved && !p.f
 
 // store: loadProspects/updateProspect. scrape(website) -> { email, hasWebApp }.
 // enrich(prospect) -> fields to save (a draft), or {}. Both are limited per run.
-const stockQueue = async ({ store, settings, scrape, enrich, enrichFollowUp = async () => ({}), today, now = () => new Date(), budgetMs = 120000, maxScrapes = 8, maxDrafts = 3 }) => {
+const stockQueue = async ({ store, settings, scrape, enrich, enrichFollowUp = async () => ({}), enrichPromo = async () => ({}), today, now = () => new Date(), budgetMs = 120000, maxScrapes = 8, maxDrafts = 3 }) => {
   const started = Date.now();
   const report = { scraped: 0, emailsFound: 0, drafted: 0, redrafted: 0, followUpDrafts: 0, approved: 0, followUps: 0 };
   let prospects = await store.loadProspects();
@@ -103,6 +103,17 @@ const stockQueue = async ({ store, settings, scrape, enrich, enrichFollowUp = as
       }
     } catch (error) {
       console.error('[autopilot] follow-up drafting failed:', p.businessName, error.message);
+    }
+  }
+
+  // 2c. Rewrite unapproved promo drafts from the older template, keeping their dates.
+  const oldPromos = prospects.filter(p => p.promoEmailBody && p.promoVersion !== 2 && !p.promoApproved
+    && !p.doNotContact && p.status !== 'Not Interested').slice(0, maxDrafts);
+  for (const p of oldPromos) {
+    if (Date.now() - started > budgetMs) break;
+    const fields = await enrichPromo(p);
+    if (Object.keys(fields).length) {
+      await store.updateProspect(p.id, { ...fields, promoEligibleDate: p.promoEligibleDate || fields.promoEligibleDate });
     }
   }
 

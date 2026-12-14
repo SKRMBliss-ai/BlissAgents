@@ -16,6 +16,7 @@ const aiHelpers = require('./aiHelpers');
 const emailSender = require('./emailSender');
 const emailScraper = require('./emailScraper');
 const autopilot = require('./autopilot');
+const replies = require('./replies');
 const scriptEngine = require('./scriptEngine');
 
 const API_SECRETS = [
@@ -109,6 +110,17 @@ app.use(express.json());
 // Must come before every route: it refuses requests that are not signed in.
 require('./auth').registerAuth(app);
 require('./trackerRoutes').registerTracker(app, require('./trackerStore'));
+// Reply drafts use Groq's free allowance only, with no paid fallback. If it is busy, the next check tries again.
+const completeText = async ({ system, user, temperature }) => {
+  if (!process.env.GROQ_API_KEY) throw new Error('No free AI key set');
+  const completion = await getOpenAI().chat.completions.create({
+    model: 'openai/gpt-oss-120b',
+    messages: [{ role: 'system', content: system }, { role: 'user', content: user }],
+    temperature,
+  });
+  return (completion.choices[0].message.content || '').trim();
+};
+replies.registerReplies(app, { store, complete: completeText });
 
 app.get('/api/outreach/prospects', async (req, res) => {
   res.json(await store.loadProspects());
@@ -308,7 +320,7 @@ const draftPromoForSentProspect = async (prospect) => {
     // 7-day gap already passed) instead of pushing eligibility 7 days out.
     const eligible = new Date(prospect.emailSentAt || Date.now());
     eligible.setDate(eligible.getDate() + 7);
-    return { promoEmailSubject: promo.subject, promoEmailBody: promo.body, promoEligibleDate: eligible.toISOString().slice(0, 10) };
+    return { promoEmailSubject: promo.subject, promoEmailBody: promo.body, promoVersion: 2, promoEligibleDate: eligible.toISOString().slice(0, 10) };
   } catch (error) {
     console.error(`[promo draft] Failed for "${prospect.businessName}":`, error.message);
     return {};
@@ -757,6 +769,7 @@ const runAutopilot = async (settings, todayIST) => {
       scrape: emailScraper.scrapeSite,
       enrich: async (prospect) => (HAS_AI_KEY ? enrichProspect(getOpenAI(), prospect, await recentAngleCounts()) : {}),
       enrichFollowUp: draftFollowUpForSentProspect,
+      enrichPromo: draftPromoForSentProspect,
     });
   } catch (error) {
     console.error('[autopilot] failed:', error.message);
@@ -781,6 +794,12 @@ const sendApprovedBatch = async ({ force = false } = {}) => {
   if (remaining <= 0) return { sent: 0, reason: 'daily limit reached' };
 
   const batchSize = Math.min(settings.emailsPerBatch ?? 2, remaining);
+  // Read replies first, so nobody who has answered gets another automatic email.
+  try {
+    await replies.syncReplies({ store, complete: completeText });
+  } catch (error) {
+    console.error('[replies] check failed:', error.message);
+  }
   const autopilotReport = await runAutopilot(settings, todayIST);
   if (autopilotReport) console.log('[autopilot]', JSON.stringify(autopilotReport));
   const prospects = await store.loadProspects();
@@ -797,7 +816,7 @@ const sendApprovedBatch = async ({ force = false } = {}) => {
   // each send, so it naturally re-enters this same filter once the next
   // 15-day cycle arrives and the user approves it again.
   const promoItems = prospects
-    .filter(p => p.promoApproved && p.email)
+    .filter(p => p.promoApproved && p.email && !p.doNotContact && p.status !== 'Not Interested')
     .map(p => ({ prospect: p, kind: 'promo', queuedAt: p.promoApprovedAt || '' }));
   const queue = [...initialItems, ...followUpItems, ...promoItems]
     .sort((a, b) => {

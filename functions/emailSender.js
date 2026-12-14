@@ -97,25 +97,7 @@ const markdownToHtml = (markdown) => {
 // codes, WhatsApp, YouTube), so cold outreach reads as coming from the same
 // studio. Image URLs are the same public Firebase Storage assets AwakenedPath
 // already uses — shared across projects, not duplicated.
-const EMAIL_HEADER_BADGE = 'DIGITAL OFFERINGS BY SOULFUL INTELLIGENCE STUDIO';
-
-// A single flat, pre-composited image (crop, dimming, and the quote text all
-// baked in at build time — see functions' scratch banner-build script) rather
-// than a plain photo layered with CSS crop/overlay/filter tricks. Those tricks
-// rendered fine in Gmail's preview but "new Outlook" strips position:absolute
-// and overflow:hidden from email HTML as an anti-abuse measure, which broke
-// both the crop and the text overlay there. A plain <img> has no such
-// failure mode — it renders identically everywhere.
-const signatureBanner = () => `
-    <table role="presentation" cellpadding="0" cellspacing="0" border="0" align="center" width="100%" style="max-width:560px;margin:0 auto 20px;">
-      <tr>
-        <td style="border-radius:12px;border:1px solid rgba(193,121,58,0.3);overflow:hidden;">
-          <a href="https://www.youtube.com/@soulfulmindstudiio?sub_confirmation=1" target="_blank" style="text-decoration:none;">
-            <img src="https://firebasestorage.googleapis.com/v0/b/bliss-agents-outreach.firebasestorage.app/o/email-assets%2Fsignature-banner.png?alt=media&amp;token=74f9195a-d929-49c1-8610-a98664d98091" alt="Shruti &amp; Smriti — Take what you need. Give what you can. Everything here is offered pay-what-you-feel. — The Soulful Intelligence promise" width="560" style="display:block;width:100%;max-width:560px;height:auto;border-radius:12px;" />
-          </a>
-        </td>
-      </tr>
-    </table>`;
+const EMAIL_HEADER_BADGE = 'Soulful Mind Studio';
 
 const qrCodesBanner = () => `
     <table role="presentation" border="0" cellpadding="0" cellspacing="0" width="100%" style="margin:0 auto 20px;max-width:520px;">
@@ -146,13 +128,12 @@ const wrapInBrandedTemplate = (bodyHtml) => `
   <div style="max-width:560px;margin:0 auto;background:#faf1e2;border:1px solid #e3d2b3;border-radius:16px;padding:32px;">
     <div style="text-align:center;margin-bottom:20px;">
       <a href="https://www.youtube.com/@soulfulmindstudiio?sub_confirmation=1" target="_blank" style="text-decoration:none;">
-        <img src="https://firebasestorage.googleapis.com/v0/b/awakened-path-2026.firebasestorage.app/o/Dashboard%2FImages%2FSILogoLight.png?alt=media" alt="Soulful Intelligence Studio" width="64" height="64" style="display:block;width:64px;height:64px;margin:0 auto 10px;border-radius:50%;" />
+        <img src="https://www.skrmblissai.in/SoulfulStudios/Mind/soulful-mind-studio-logo.webp" alt="Soulful Mind Studio" width="64" height="64" style="display:block;width:64px;height:64px;margin:0 auto 10px;border-radius:50%;" />
         <span style="display:inline-block;background:#f3ddb9;color:#c1793a;font-size:11px;font-weight:bold;letter-spacing:1px;text-transform:uppercase;padding:4px 12px;border-radius:999px;">${EMAIL_HEADER_BADGE}</span>
       </a>
     </div>
     ${bodyHtml}
     <div style="margin-top:28px;padding-top:16px;border-top:1px solid #e3d2b3;text-align:center;">
-      ${signatureBanner()}
       ${qrCodesBanner()}
       <p style="font-size:10px;color:rgba(43,38,32,0.65);margin:0;line-height:1.8;font-family:Arial,sans-serif;">
         <a href="https://www.skrmblissai.in" style="color:#c1793a;text-decoration:none;">www.skrmblissai.in</a> &nbsp;&middot;&nbsp;

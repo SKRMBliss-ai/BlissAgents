@@ -8,6 +8,7 @@ import OutreachAgent from './pages/OutreachAgent';
 import Tracker from './pages/Tracker';
 import ScriptStudio from './pages/ScriptStudio';
 import Login from './pages/Login';
+import Replies from './pages/Replies';
 import { readSession, saveSession, signOut } from './auth';
 
 const signOutButton = (
@@ -59,6 +60,9 @@ function App() {
                 <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
                 <span>Outreach Agent</span>
               </Link>
+              <Link to="/replies" className="px-3 py-1.5 rounded-xl text-gray-300 hover:text-emerald-300 hover:bg-emerald-500/10 text-xs sm:text-sm font-medium">
+                Replies
+              </Link>
               <Link to="/fb-agent" className="flex items-center space-x-1.5 px-3 py-1.5 rounded-xl text-gray-300 hover:text-blue-300 hover:bg-blue-500/10 border border-transparent hover:border-blue-500/20 transition-all text-xs sm:text-sm font-medium">
                 <span className="w-2 h-2 rounded-full bg-blue-400" />
                 <span>Facebook Agent</span>
@@ -83,6 +87,7 @@ function App() {
             <Route path="/fb-agent" element={<FBAgent />} />
             <Route path="/yt-agent" element={<YTAgent />} />
             <Route path="/outreach-agent" element={<OutreachAgent />} />
+            <Route path="/replies" element={<Replies />} />
             <Route path="/tracker" element={<Tracker me={session.name} />} />
             <Route path="/script-studio" element={<ScriptStudio me={session.name} />} />
             <Route path="*" element={<Navigate to="/tracker" replace />} />
