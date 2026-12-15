@@ -74,6 +74,8 @@ Write a very warm, gracious, plain reply of 60-130 words in the language the per
   * Meditation Course, step-by-step focus training: https://www.skrmblissai.in/meditation-course
   * Meditation music for calm studios, sessions and retreats: https://www.skrmblissai.in/meditation-music
   * Mantras with lyrics and meaning: https://www.skrmblissai.in/mantras
+  * Free guided breathing timer, for studios, therapists and wellbeing teams: https://www.skrmblissai.in/breathwork
+  * Our blog, for anyone who would enjoy reading more: https://www.skrmblissai.in/blog
   * Feelings & Emotions course, for parents, teachers and counsellors: https://www.skrmblissai.in/feelingsandemotioncourse
   * Kids Mind Gym, for schools and children's businesses: https://www.skrmblissai.in/mindgymforkids
 - If they said no or not now: accept it gracefully, never argue or ask again; the offering is only something they are welcome to enjoy. If they suggested a later time, say we would love to reconnect then.

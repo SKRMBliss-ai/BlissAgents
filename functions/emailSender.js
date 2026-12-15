@@ -146,7 +146,9 @@ const wrapInBrandedTemplate = (bodyHtml) => `
       <p style="font-size:10px;color:rgba(43,38,32,0.65);margin:8px 0 0;line-height:1.8;font-family:Arial,sans-serif;">
         <a href="https://www.skrmblissai.in/meditation-course" style="color:rgba(43,38,32,0.65);text-decoration:none;">Meditation Course</a> &nbsp;&middot;&nbsp;
         <a href="https://www.skrmblissai.in/meditation-music" style="color:rgba(43,38,32,0.65);text-decoration:none;">Meditation Music</a> &nbsp;&middot;&nbsp;
-        <a href="https://www.skrmblissai.in/mantras" style="color:rgba(43,38,32,0.65);text-decoration:none;">Mantras</a>
+        <a href="https://www.skrmblissai.in/mantras" style="color:rgba(43,38,32,0.65);text-decoration:none;">Mantras</a> &nbsp;&middot;&nbsp;
+        <a href="https://www.skrmblissai.in/breathwork" style="color:rgba(43,38,32,0.65);text-decoration:none;">Breathwork</a> &nbsp;&middot;&nbsp;
+        <a href="https://www.skrmblissai.in/blog" style="color:rgba(43,38,32,0.65);text-decoration:none;">Blog</a>
       </p>
     </div>
   </div>

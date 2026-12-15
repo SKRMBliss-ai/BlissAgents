@@ -57,6 +57,8 @@ const RESOURCE_LINKS = `
 - The Meditation Course (our flagship course for training focus and a calm mind step by step, part of Adult Mind Gym): https://www.skrmblissai.in/meditation-course — fits wellness, yoga and fitness studios, therapists, counsellors, coaches, retreat centres, clinics, HR and employee-wellbeing teams, schools and colleges (for teachers or students), and mindfulness or productivity creators. Mention it as something the people THEY serve may value, or as a way to deepen their own practice.
 - Meditation Music (tracks for calm, sleep and deep practice): https://www.skrmblissai.in/meditation-music — fits spas, massage and wellness centres, yoga and pilates studios, hotels, resorts and homestays, salons and clinics (a calm atmosphere for guests and clients), sleep and wellness creators, and therapists.
 - Mantras (sacred Indian mantras with the Sanskrit, the meaning and a mala counter): https://www.skrmblissai.in/mantras — fits yoga and ashram-style centres, Ayurveda and Indian wellness businesses, devotional and spiritual creators, and communities or audiences of Indian heritage. Only where it feels culturally natural for the recipient; otherwise leave it out.
+- Breathwork (a free guided breathing timer): https://www.skrmblissai.in/breathwork — fits yoga, pilates and fitness studios, therapists, coaches, schools and HR or wellbeing teams.
+- Blog (our articles and guides): https://www.skrmblissai.in/blog — fits writers, creators and anyone who would enjoy reading more; use it sparingly.
 `;
 
 const crossSellTest = `
@@ -232,6 +234,7 @@ PICK ONE main offer that fits them:
 Then add ONE short line with the two free tastes:
 - Mantras with lyrics and meaning: https://www.skrmblissai.in/mantras
 - Meditation music: https://www.skrmblissai.in/meditation-music
+(For yoga, fitness or wellbeing recipients you may use https://www.skrmblissai.in/breathwork, a free breathing timer, in place of one of the two.)
 
 STRUCTURE
 1. Subject under 50 characters, specific, no ALL CAPS, emoji or "free!!!".
