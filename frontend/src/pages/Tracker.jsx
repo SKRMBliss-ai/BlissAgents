@@ -597,6 +597,8 @@ function Tracker({ me }) {
   const [reviewing, setReviewing] = useState(null);
   const [openTask, setOpenTask] = useState(null);
   const [showReviews, setShowReviews] = useState(false);
+  const [doneShown, setDoneShown] = useState(() => { try { return localStorage.getItem('tracker-done') || 'day'; } catch { return 'day'; } });
+  useEffect(() => { try { localStorage.setItem('tracker-done', doneShown); } catch { /* storage blocked */ } }, [doneShown]);
   const today = toDay(new Date());
   const [day, setDay] = useState(today);
   const [newIdea, setNewIdea] = useState('');
@@ -729,9 +731,12 @@ function Tracker({ me }) {
   const activeTag = allTags.includes(tag) ? tag : '';
   const tagged = t => !activeTag || t.tags.includes(activeTag);
   const dayTasks = tasks
-    .filter(t => t.date === day || (day === today && t.date && t.date < today && t.status !== 'Done'))
+    .filter(t => t.date === day || (day === today && t.date && t.date < today && t.status !== 'Done')
+      || (doneShown === 'all' && t.status === 'Done'))
+    .filter(t => doneShown !== 'hide' || t.status !== 'Done')
     .filter(tagged)
-    .sort((a, b) => (a.status === 'Done') - (b.status === 'Done') || byPriority(a, b));
+    .sort((a, b) => (a.status === 'Done') - (b.status === 'Done')
+      || (a.status === 'Done' ? String(b.date).localeCompare(String(a.date)) : byPriority(a, b)));
   const shownIdeas = general
     .filter(i => !activeTag || i.subtasks.some(tagged))
     .filter(i => !stageFilter || ideaStage(i) === stageFilter)
@@ -803,6 +808,11 @@ function Tracker({ me }) {
             <input aria-label="Day" type="date" className={field} value={day} onChange={e => e.target.value && setDay(e.target.value)} />
             <button aria-label="Next day" className={field} onClick={() => shiftDay(1)}>›</button>
             {day !== today && <button className={field} onClick={() => setDay(today)}>Today</button>}
+            <select aria-label="Done tasks" className={field} value={doneShown} onChange={e => setDoneShown(e.target.value)}>
+              <option value="day">Done: this day</option>
+              <option value="all">Done: all days</option>
+              <option value="hide">Done: hidden</option>
+            </select>
             {waiting.length > 0 && (
               <button type="button" aria-expanded={showReviews} onClick={() => setShowReviews(!showReviews)}
                 className={`ml-auto rounded-lg px-3 py-1.5 text-sm font-semibold ${overdue ? 'bg-red-600 text-white' : 'bg-gray-800 text-gray-300'}`}>
