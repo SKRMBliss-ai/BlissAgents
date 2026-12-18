@@ -182,11 +182,14 @@ const registerTracker = (app, store) => {
     // An optional project, kept only if it exists.
     const projectId = typeof req.body.projectId === 'string' && req.body.projectId && store.listProjects
       && (await store.listProjects()).some(p => p.id === req.body.projectId) ? req.body.projectId : undefined;
+    // An optional script in that project the task is for (e.g. "Record: Intro").
+    const scriptId = projectId && typeof req.body.scriptId === 'string'
+      && (await store.listScripts(projectId)).some(x => x.id === req.body.scriptId) ? req.body.scriptId : undefined;
     if (req.body.daily === true) {
       const { assignee = createdBy, date = '', priority = 'Medium' } = subtaskPatch(req.body);
       const named = splitTags(title);
       return res.status(201).json(await store.create({
-        title: named.title, studio: '', daily: true, createdBy, createdAt: new Date().toISOString(), ...(projectId && { projectId }),
+        title: named.title, studio: '', daily: true, createdBy, createdAt: new Date().toISOString(), ...(projectId && { projectId }), ...(scriptId && { scriptId }),
         subtasks: [{ id: crypto.randomUUID(), title: named.title, tags: named.tags, assignee, date, priority, status: 'Not started' }],
       }));
     }
@@ -203,7 +206,7 @@ const registerTracker = (app, store) => {
       }];
     }
     res.status(201).json(await store.create({
-      title, studio, createdBy, createdAt: new Date().toISOString(), subtasks, ...(projectId && { projectId }),
+      title, studio, createdBy, createdAt: new Date().toISOString(), subtasks, ...(projectId && { projectId }), ...(scriptId && { scriptId }),
     }));
   }));
 
