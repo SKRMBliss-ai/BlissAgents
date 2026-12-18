@@ -109,3 +109,14 @@ test('migration files board ideas, leaves others and existing fields untouched',
   assert.strictEqual(again.createdProjects.length, 0);
   assert.strictEqual(again.filedIdeas, 0);
 });
+
+test('a new daily task can be filed into a project; unknown projects are ignored', async () => {
+  const store = memoryStore();
+  const { call, close } = await serve(store);
+  const p = (await call('POST', '/projects', { name: 'Mind Gym Meditation Course' })).body;
+  const ok = await call('POST', '/ideas', { daily: true, title: 'Record intro', assignee: 'Sim', projectId: p.id });
+  assert.strictEqual(ok.body.projectId, p.id);
+  const bad = await call('POST', '/ideas', { daily: true, title: 'Other', assignee: 'Sim', projectId: 'nope' });
+  assert.strictEqual(bad.body.projectId, undefined);
+  close();
+});

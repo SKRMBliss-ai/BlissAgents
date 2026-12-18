@@ -7,6 +7,7 @@
 const { buildSeed } = require('./trackerProjects');
 
 const BOARD_NAMES = ['Soulful Mind Studio', 'Soulful Breath Studio', 'Wisdom Untethered Course', "Rashmi's Work"];
+const PALETTE = ['#a855f7', '#3b82f6', '#10b981', '#f59e0b', '#ef4444', '#ec4899', '#14b8a6', '#6366f1'];
 const same = (a, b) => a.toLowerCase() === b.toLowerCase();
 
 const migrate = async (store, { apply = false, log = console.log } = {}) => {
@@ -20,7 +21,7 @@ const migrate = async (store, { apply = false, log = console.log } = {}) => {
     if (projects.some(p => (p.parentId || '') === parentId && same(p.name, item.name))) continue;
     report.createdProjects.push(item.parent ? `${item.parent} > ${item.name}` : item.name);
     const project = {
-      name: item.name, parentId, colour: '#a855f7', icon: '', description: '',
+      name: item.name, parentId, colour: PALETTE[projects.length % PALETTE.length], icon: '', description: '',
       order: projects.filter(p => (p.parentId || '') === parentId).length,
       archived: false, createdAt: new Date().toISOString(),
     };

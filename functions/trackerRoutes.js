@@ -179,11 +179,14 @@ const registerTracker = (app, store) => {
       if (existing) return res.json(existing);
     }
     // A task added straight onto the Daily list. It needs a holder, but is not an idea.
+    // An optional project, kept only if it exists.
+    const projectId = typeof req.body.projectId === 'string' && req.body.projectId && store.listProjects
+      && (await store.listProjects()).some(p => p.id === req.body.projectId) ? req.body.projectId : undefined;
     if (req.body.daily === true) {
       const { assignee = createdBy, date = '', priority = 'Medium' } = subtaskPatch(req.body);
       const named = splitTags(title);
       return res.status(201).json(await store.create({
-        title: named.title, studio: '', daily: true, createdBy, createdAt: new Date().toISOString(),
+        title: named.title, studio: '', daily: true, createdBy, createdAt: new Date().toISOString(), ...(projectId && { projectId }),
         subtasks: [{ id: crypto.randomUUID(), title: named.title, tags: named.tags, assignee, date, priority, status: 'Not started' }],
       }));
     }
@@ -200,7 +203,7 @@ const registerTracker = (app, store) => {
       }];
     }
     res.status(201).json(await store.create({
-      title, studio, createdBy, createdAt: new Date().toISOString(), subtasks,
+      title, studio, createdBy, createdAt: new Date().toISOString(), subtasks, ...(projectId && { projectId }),
     }));
   }));
 
