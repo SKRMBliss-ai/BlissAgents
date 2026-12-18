@@ -58,7 +58,7 @@ jobs:
         with:
           repoToken: ${{ secrets.GITHUB_TOKEN }}
           firebaseServiceAccount: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_AWAKENED_PATH_2026 }}
-          projectId: awakened-path-2026
+          projectId: bliss-agents-outreach
           channelId: live
 
       # Deploying EVERY function on every push made Cloud Run start a new copy
@@ -117,7 +117,7 @@ jobs:
       # GOOGLE_APPLICATION_CREDENTIALS, which takes a path.
       #
       # Note: deploying by name never DELETES a function. If one is removed from
-      # the code, delete it by hand: firebase functions:delete <name> --project awakened-path-2026
+      # the code, delete it by hand: firebase functions:delete <name> --project bliss-agents-outreach
       - name: Deploy Cloud Functions
         if: steps.fn.outputs.names != ''
         timeout-minutes: 120
