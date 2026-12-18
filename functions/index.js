@@ -742,7 +742,32 @@ app.post('/api/scripts/section', scriptRoute(async (body, complete) => {
 const telegramBot = require('./telegramBot');
 
 // Webhook endpoint: Telegram posts updates here
+// Both routes are needed - Firebase strips /api prefix internally
 app.post('/telegram/webhook', async (req, res) => {
+  try {
+    const token = process.env.TELEGRAM_BOT_TOKEN;
+    if (!token) return res.status(500).json({ error: 'TELEGRAM_BOT_TOKEN not configured' });
+
+    const bot = telegramBot.createBot(token);
+    const db  = admin.firestore();
+    await telegramBot.loadUsers(db);
+
+    const update = req.body;
+
+    if (update.message) {
+      await telegramBot.handleMessage(bot, db, update.message);
+    } else if (update.callback_query) {
+      await telegramBot.handleCallback(bot, db, update.callback_query);
+    }
+
+    res.sendStatus(200);
+  } catch (error) {
+    console.error('[Telegram webhook] Error:', error);
+    res.sendStatus(500);
+  }
+});
+
+app.post('/api/telegram/webhook', async (req, res) => {
   try {
     const token = process.env.TELEGRAM_BOT_TOKEN;
     if (!token) return res.status(500).json({ error: 'TELEGRAM_BOT_TOKEN not configured' });
