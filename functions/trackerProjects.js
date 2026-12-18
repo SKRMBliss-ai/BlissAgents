@@ -81,6 +81,8 @@ const registerProjects = (app, store, { boardNames = [] } = {}) => {
     return { project, created: true };
   };
 
+  require('./trackerProjectContent').registerProjectContent(app, store, handle);
+
   app.get('/api/tracker/projects', handle(async (req, res) => {
     res.json(await store.listProjects());
   }));
@@ -122,6 +124,10 @@ const registerProjects = (app, store, { boardNames = [] } = {}) => {
     }
     if (ideas.some(i => i.projectId === req.params.id)) {
       return res.status(409).json({ error: 'This project still has tasks. Archive it instead to keep them.' });
+    }
+    const project = projects.find(p => p.id === req.params.id);
+    if ((project.links || []).length || (await store.listScripts(req.params.id)).length) {
+      return res.status(409).json({ error: 'This project still has links or scripts. Archive it instead to keep them.' });
     }
     await store.removeProject(req.params.id);
     res.json({ message: 'Deleted' });

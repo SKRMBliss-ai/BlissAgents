@@ -4,6 +4,7 @@ import CoursePipeline from './CoursePipeline';
 import ScriptReview, { OverdueFlag, ReviewBadge, ReviewPriority, ReviewQueue } from './ScriptReview';
 import { activeReviewers, HANDOFF, isOverdue, needsReview } from '../review';
 import StatusBoard from '../tracker/StatusBoard';
+import ProjectsView from '../tracker/ProjectsView';
 import ProjectSelect, { ProjectChip } from '../tracker/ProjectSelect';
 import { projectOf, withChildren } from '../tracker/projects';
 
@@ -742,7 +743,7 @@ function Tracker({ me }) {
     setSettingUp(false);
   };
   const tasks = ideas.flatMap(i => i.subtasks.map(t => ({
-    ...t, ideaId: i.id, daily: Boolean(i.daily), project: projectOf(i, projects), siblings: i.subtasks.length,
+    ...t, ideaId: i.id, daily: Boolean(i.daily), project: projectOf(i, projects), siblings: i.subtasks.length, scriptId: i.scriptId || '',
     ideaTitle: i.studio ? `${i.studio} · ${BOARDS[i.studio]?.find(s => s.id === t.stage)?.label}` : i.daily ? '' : i.title,
   })));
   const general = ideas.filter(i => !i.studio && !i.daily);
@@ -807,7 +808,7 @@ function Tracker({ me }) {
       </div>
 
       <div className="flex flex-wrap items-center gap-2">
-        {[['daily', 'Daily'], ['status', 'Status board'], ['ideas', `Ideas bucket (${general.length})`], ...Object.keys(BOARDS).map(s => [s, s])].map(([id, label]) => (
+        {[['daily', 'Daily'], ['status', 'Status board'], ['projects', 'Projects'], ['ideas', `Ideas bucket (${general.length})`], ...Object.keys(BOARDS).map(s => [s, s])].map(([id, label]) => (
           <button key={id} onClick={() => setView(id)}
             className={`px-4 py-1.5 rounded-lg text-sm font-semibold ${view === id ? 'bg-purple-500' : 'bg-gray-800 text-gray-300'}`}>
             {label}
@@ -883,6 +884,12 @@ function Tracker({ me }) {
           </div>
 
         </>
+      )}
+
+      {view === 'projects' && (
+        <ProjectsView projects={projects} tasks={tasks.map(t => ({ ...t, name: taskName(t) }))} api={api} people={PEOPLE} me={me} today={today}
+          send={send} statusStyle={STATUS_STYLE} onSetup={setupProjects} settingUp={settingUp}
+          onOpenTask={t => setOpenTask({ ideaId: t.ideaId, id: t.id })} />
       )}
 
       {view === 'status' && (

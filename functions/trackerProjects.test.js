@@ -30,6 +30,16 @@ const memoryStore = (ideas = []) => {
       return projects[idx];
     },
     removeProject: async (pid) => { projects = projects.filter(p => p.id !== pid); },
+    scripts: [],
+    async listScripts(pid) { return this.scripts.filter(x => x.projectId === pid).map(x => ({ ...x })); },
+    async createScript(x) { const y = { id: id(), ...x }; this.scripts.push(y); return y; },
+    async mutateScript(sid, fn) {
+      const idx = this.scripts.findIndex(x => x.id === sid);
+      if (idx === -1) return null;
+      this.scripts[idx] = { ...fn(this.scripts[idx]), id: sid };
+      return this.scripts[idx];
+    },
+    async removeScript(sid) { this.scripts = this.scripts.filter(x => x.id !== sid); },
   };
 };
 
@@ -118,5 +128,49 @@ test('a new daily task can be filed into a project; unknown projects are ignored
   assert.strictEqual(ok.body.projectId, p.id);
   const bad = await call('POST', '/ideas', { daily: true, title: 'Other', assignee: 'Sim', projectId: 'nope' });
   assert.strictEqual(bad.body.projectId, undefined);
+  close();
+});
+
+test('links: add, detect type, refuse unsafe URLs, edit, pin, delete', async () => {
+  const store = memoryStore();
+  const { call, close } = await serve(store);
+  const p = (await call('POST', '/projects', { name: 'Relationship Course' })).body;
+  assert.strictEqual((await call('POST', `/projects/${p.id}/links`, { url: 'javascript:alert(1)' })).status, 400);
+  assert.strictEqual((await call('POST', `/projects/${p.id}/links`, { url: 'docs.google.com/x' })).status, 400);
+  const nb = (await call('POST', `/projects/${p.id}/links`, { url: 'https://notebooklm.google.com/notebook/abc', title: 'Research' })).body.links[0];
+  assert.strictEqual(nb.type, 'NotebookLM');
+  const doc = (await call('POST', `/projects/${p.id}/links`, { url: 'https://docs.google.com/spreadsheets/d/1/edit' })).body.links[1];
+  assert.strictEqual(doc.type, 'Google Sheet');
+  assert.strictEqual(doc.title, 'docs.google.com');
+  const edited = (await call('PUT', `/projects/${p.id}/links/${nb.id}`, { pinned: true, note: 'Main notes' })).body.links[0];
+  assert.deepStrictEqual([edited.pinned, edited.note, edited.title, edited.url], [true, 'Main notes', 'Research', nb.url]);
+  assert.strictEqual((await call('DELETE', `/projects/${p.id}`)).status, 409);
+  const left = (await call('DELETE', `/projects/${p.id}/links/${doc.id}`)).body.links;
+  assert.deepStrictEqual(left.map(l => l.id), [nb.id]);
+  assert.strictEqual((await call('PUT', `/projects/${p.id}/links/nope`, { note: 'x' })).status, 404);
+  close();
+});
+
+test('scripts: create, edit with conflict check, stay in their project, delete; tasks can point at one', async () => {
+  const store = memoryStore();
+  const { call, close } = await serve(store);
+  const p = (await call('POST', '/projects', { name: 'Mind Gym Meditation Course' })).body;
+  const other = (await call('POST', '/projects', { name: 'Other' })).body;
+  assert.strictEqual((await call('POST', `/projects/${p.id}/scripts`, { title: '' })).status, 400);
+  const sc = (await call('POST', `/projects/${p.id}/scripts`, { title: 'Intro', body: 'Breathe in.' })).body;
+  assert.strictEqual(sc.status, 'Draft');
+  const saved = (await call('PUT', `/projects/${p.id}/scripts/${sc.id}`, { body: 'Breathe in. Hold.', status: 'Final', baseUpdatedAt: sc.updatedAt })).body;
+  assert.deepStrictEqual([saved.body, saved.status], ['Breathe in. Hold.', 'Final']);
+  const stale = await call('PUT', `/projects/${p.id}/scripts/${sc.id}`, { body: 'Old edit', baseUpdatedAt: 'old' });
+  assert.strictEqual(stale.status, 409);
+  assert.strictEqual(store.scripts[0].body, 'Breathe in. Hold.');
+  assert.strictEqual((await call('PUT', `/projects/${other.id}/scripts/${sc.id}`, { title: 'Hijack' })).status, 404);
+  assert.strictEqual((await call('GET', `/projects/${other.id}/scripts`)).body.length, 0);
+  const task = (await call('POST', '/ideas', { daily: true, title: 'Record: Intro', assignee: 'Sim', projectId: p.id, scriptId: sc.id })).body;
+  assert.strictEqual(task.scriptId, sc.id);
+  const wrong = (await call('POST', '/ideas', { daily: true, title: 'x', assignee: 'Sim', projectId: other.id, scriptId: sc.id })).body;
+  assert.strictEqual(wrong.scriptId, undefined);
+  assert.strictEqual((await call('DELETE', `/projects/${p.id}/scripts/${sc.id}`)).status, 200);
+  assert.strictEqual(store.scripts.length, 0);
   close();
 });
