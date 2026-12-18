@@ -22,6 +22,7 @@ const scriptEngine = require('./scriptEngine');
 const API_SECRETS = [
   'GEMINI_API_KEY', 'GOOGLE_PLACES_API_KEY', 'EMAIL_USER', 'EMAIL_PASS',
   'BLISS_AGENT_CUSTOM_SEARCH_ENG', 'GOOGLE_CUSTOM_SEARCH_CX', 'GROQ_API_KEY',
+  'TELEGRAM_BOT_TOKEN', 'TELEGRAM_GROUP_ID',
 ];
 const DISCOVERY_SECRETS = ['GOOGLE_PLACES_API_KEY', 'GEMINI_API_KEY', 'GROQ_API_KEY'];
 const HAS_AI_KEY = process.env.GEMINI_API_KEY || process.env.GROQ_API_KEY;
@@ -741,37 +742,14 @@ app.post('/api/scripts/section', scriptRoute(async (body, complete) => {
 // ─── Telegram Bot (Webhook mode for Cloud Functions) ─────────────────────────
 const telegramBot = require('./telegramBot');
 
-// Webhook endpoint: Telegram posts updates here
-// Both routes are needed - Firebase strips /api prefix internally
-app.post('/telegram/webhook', async (req, res) => {
-  try {
-    const token = process.env.TELEGRAM_BOT_TOKEN;
-    if (!token) return res.status(500).json({ error: 'TELEGRAM_BOT_TOKEN not configured' });
-
-    const bot = telegramBot.createBot(token);
-    const db  = admin.firestore();
-    await telegramBot.loadUsers(db);
-
-    const update = req.body;
-
-    if (update.message) {
-      await telegramBot.handleMessage(bot, db, update.message);
-    } else if (update.callback_query) {
-      await telegramBot.handleCallback(bot, db, update.callback_query);
-    }
-
-    res.sendStatus(200);
-  } catch (error) {
-    console.error('[Telegram webhook] Error:', error);
-    res.sendStatus(500);
-  }
-});
-
+// Telegram posts updates here. It cannot sign in, so auth.js lets this path through
+// and the secret header (registered by set-webhook.js) is checked instead.
 app.post('/api/telegram/webhook', async (req, res) => {
-  try {
-    const token = process.env.TELEGRAM_BOT_TOKEN;
-    if (!token) return res.status(500).json({ error: 'TELEGRAM_BOT_TOKEN not configured' });
+  const token = process.env.TELEGRAM_BOT_TOKEN;
+  if (!token) return res.status(500).json({ error: 'TELEGRAM_BOT_TOKEN not configured' });
+  if (req.get('x-telegram-bot-api-secret-token') !== telegramBot.webhookSecret(token)) return res.sendStatus(401);
 
+  try {
     const bot = telegramBot.createBot(token);
     const db  = admin.firestore();
     await telegramBot.loadUsers(db);
@@ -783,12 +761,11 @@ app.post('/api/telegram/webhook', async (req, res) => {
     } else if (update.callback_query) {
       await telegramBot.handleCallback(bot, db, update.callback_query);
     }
-
-    res.sendStatus(200);
   } catch (error) {
     console.error('[Telegram webhook] Error:', error);
-    res.sendStatus(500);
   }
+  // Always 200: otherwise Telegram keeps resending the update that failed.
+  res.sendStatus(200);
 });
 
 // 256MiB (the default) was getting OOM-killed on the /research endpoint —

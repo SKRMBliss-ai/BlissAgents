@@ -215,6 +215,9 @@ const sendTaskList = async (bot, chatId, tasks, header) => {
 // ─── bot instance (created per request in webhook mode) ──────────────────────
 const createBot = (token) => new TelegramBot(token);
 
+// Telegram sends this back in a header on every webhook call, proving the call is from Telegram.
+const webhookSecret = (token) => require('crypto').createHash('sha256').update(`webhook:${token}`).digest('hex');
+
 // ─── pending state (in-memory, ephemeral for serverless) ─────────────────────
 const pending = {};
 
@@ -608,4 +611,4 @@ const sendDailyReminder = async (bot, db) => {
   }
 };
 
-module.exports = { createBot, handleMessage, handleCallback, notifyTaskDone, sendDailyReminder, loadUsers };
+module.exports = { webhookSecret, createBot, handleMessage, handleCallback, notifyTaskDone, sendDailyReminder, loadUsers };

@@ -8,7 +8,7 @@ Run these commands from your project root:
 
 ```bash
 firebase functions:secrets:set TELEGRAM_BOT_TOKEN
-# When prompted, paste: 8607783867:AAGPFk8TmLRk8SdqxF8TWYqFCAa6kf0Pm6o
+# When prompted, paste: <your bot token from @BotFather>
 
 firebase functions:secrets:set TELEGRAM_GROUP_ID
 # When prompted, paste: -5395317662
@@ -37,22 +37,13 @@ https://YOUR-PROJECT.web.app/api
 
 ## Step 3: Set the Telegram webhook
 
-Once deployed, tell Telegram where to send updates:
+Once deployed, tell Telegram where to send updates (PowerShell, from the project root):
 
-```bash
-curl "https://api.telegram.org/bot8607783867:AAGPFk8TmLRk8SdqxF8TWYqFCAa6kf0Pm6o/setWebhook?url=https://YOUR-PROJECT.web.app/api/telegram/webhook"
+```powershell
+$env:TELEGRAM_BOT_TOKEN = firebase functions:secrets:access TELEGRAM_BOT_TOKEN; node functions/set-webhook.js https://YOUR-PROJECT.web.app
 ```
 
-**Replace `YOUR-PROJECT.web.app` with your actual Firebase Hosting URL.**
-
-You should get this response:
-```json
-{
-  "ok": true,
-  "result": true,
-  "description": "Webhook was set"
-}
-```
+Run this again whenever the bot token changes. Setting the webhook by hand without the secret makes every update fail with 401.
 
 ## Step 4: Test it
 
@@ -77,7 +68,7 @@ The daily reminder runs automatically at 9:00 AM IST via Cloud Scheduler. You do
 ## Troubleshooting
 
 **Bot doesn't respond:**
-1. Check webhook is set: `curl "https://api.telegram.org/bot8607783867:AAGPFk8TmLRk8SdqxF8TWYqFCAa6kf0Pm6o/getWebhookInfo"`
+1. Check webhook is set: `curl "https://api.telegram.org/bot<your bot token from @BotFather>/getWebhookInfo"`
 2. Check Firebase console logs: `firebase functions:log`
 3. Make sure secrets are set: `firebase functions:secrets:list`
 
@@ -89,10 +80,10 @@ The daily reminder runs automatically at 9:00 AM IST via Cloud Scheduler. You do
 
 ```bash
 # Check webhook status
-curl "https://api.telegram.org/bot8607783867:AAGPFk8TmLRk8SdqxF8TWYqFCAa6kf0Pm6o/getWebhookInfo"
+curl "https://api.telegram.org/bot<your bot token from @BotFather>/getWebhookInfo"
 
 # Delete webhook (if you need to switch back to polling)
-curl "https://api.telegram.org/bot8607783867:AAGPFk8TmLRk8SdqxF8TWYqFCAa6kf0Pm6o/deleteWebhook"
+curl "https://api.telegram.org/bot<your bot token from @BotFather>/deleteWebhook"
 
 # View Firebase logs
 firebase functions:log --only api

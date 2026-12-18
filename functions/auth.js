@@ -68,6 +68,8 @@ const registerAuth = (app, loginsFile = LOGINS_FILE) => {
     // Express matches routes ignoring case, so the checks must too.
     const url = req.path.toLowerCase().replace(/\/+$/, '');
     if (req.method === 'OPTIONS' || !url.startsWith('/api/') || url === '/api/login') return next();
+    // Telegram cannot sign in; the handler checks its secret header instead.
+    if (req.method === 'POST' && url === '/api/telegram/webhook') return next();
     if ((req.method === 'GET' || req.method === 'HEAD') && PUBLIC_GET.some(p => p.test(url))) return next();
     const user = verify((req.headers.authorization || '').replace(/^Bearer /, ''));
     if (!user) return res.status(401).json({ error: 'Please sign in' });
