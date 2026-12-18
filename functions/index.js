@@ -768,6 +768,25 @@ app.post('/api/telegram/webhook', async (req, res) => {
   res.sendStatus(200);
 });
 
+// One-click setup: open https://skrmblissbot.web.app/api/telegram/register in a browser after a deploy.
+// It only ever points Telegram at this site's own webhook with the right secret, so it is safe to leave public.
+app.get('/api/telegram/register', async (req, res) => {
+  const token = process.env.TELEGRAM_BOT_TOKEN;
+  if (!token) return res.status(500).send('TELEGRAM_BOT_TOKEN is not set');
+  const url = `${process.env.TELEGRAM_WEBHOOK_SITE || 'https://skrmblissbot.web.app'}/api/telegram/webhook`;
+  try {
+    const r = await fetch(`https://api.telegram.org/bot${token}/setWebhook`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ url, secret_token: telegramBot.webhookSecret(token) }),
+    });
+    const result = await r.json();
+    res.status(result.ok ? 200 : 502).json({ webhook: url, telegram: result });
+  } catch (error) {
+    res.status(500).json({ error: error.message });
+  }
+});
+
 // 256MiB (the default) was getting OOM-killed on the /research endpoint —
 // fetching a few pages of a prospect's site plus the rest of the app's normal
 // footprint (express, openai, firebase-admin) pushed past it.

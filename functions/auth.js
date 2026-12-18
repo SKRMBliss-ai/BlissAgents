@@ -14,7 +14,7 @@ const LOCK_MS = 15 * 60 * 1000;
 // Reachable without signing in: the sign-in itself, the open-tracking pixel inside
 // sent emails, and tracker files (their random names cannot be guessed, and
 // video/image tags cannot send a sign-in header).
-const PUBLIC_GET = [/^\/api\/outreach\/track-open\/[^/]+$/, /^\/api\/tracker\/files\/[^/]+$/];
+const PUBLIC_GET = [/^\/api\/outreach\/track-open\/[^/]+$/, /^\/api\/tracker\/files\/[^/]+$/, /^\/api\/telegram\/register$/];
 
 const hashPassword = (password, salt) => crypto.scryptSync(String(password).slice(0, 200), salt, 32);
 const sign = (user, payload) => crypto.createHmac('sha256', user.hash).update(payload).digest('base64url');
