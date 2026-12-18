@@ -897,3 +897,51 @@ exports.sendApprovedEmailBatch = onSchedule(
     }
   }
 );
+
+// ─── Telegram Bot (Webhook mode for Cloud Functions) ─────────────────────────
+const telegramBot = require('./telegramBot');
+
+// Webhook endpoint: Telegram posts updates here
+app.post('/api/telegram/webhook', async (req, res) => {
+  try {
+    const token = process.env.TELEGRAM_BOT_TOKEN;
+    if (!token) return res.status(500).json({ error: 'TELEGRAM_BOT_TOKEN not configured' });
+
+    const bot = telegramBot.createBot(token);
+    const db  = admin.firestore();
+    await telegramBot.loadUsers(db);
+
+    const update = req.body;
+
+    if (update.message) {
+      await telegramBot.handleMessage(bot, db, update.message);
+    } else if (update.callback_query) {
+      await telegramBot.handleCallback(bot, db, update.callback_query);
+    }
+
+    res.sendStatus(200);
+  } catch (error) {
+    console.error('[Telegram webhook] Error:', error);
+    res.sendStatus(500);
+  }
+});
+
+// Daily reminder at 9:00 AM IST
+exports.telegramDailyReminder = onSchedule(
+  { schedule: '0 9 * * *', timeZone: 'Asia/Kolkata', secrets: ['TELEGRAM_BOT_TOKEN', 'TELEGRAM_GROUP_ID'], timeoutSeconds: 60 },
+  async () => {
+    try {
+      const token = process.env.TELEGRAM_BOT_TOKEN;
+      if (!token) {
+        console.log('[Telegram] TELEGRAM_BOT_TOKEN not set â€" reminder skipped');
+        return;
+      }
+      const bot = telegramBot.createBot(token);
+      const db  = admin.firestore();
+      await telegramBot.sendDailyReminder(bot, db);
+      console.log('[Telegram] Daily reminder sent');
+    } catch (error) {
+      console.error('[Telegram] Daily reminder failed:', error.message);
+    }
+  }
+);

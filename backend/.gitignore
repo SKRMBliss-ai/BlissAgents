@@ -1,2 +1,4 @@
-
+.env
 uploads/
+data/telegramSettings.json
+data/telegramUsers.json

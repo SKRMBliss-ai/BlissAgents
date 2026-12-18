@@ -1064,6 +1064,23 @@ if (process.env.ENABLE_LOCAL_EMAIL_CRON === 'true') {
   console.log('[email queue] Local cron disabled by default to prevent collision with Cloud Scheduler. Set ENABLE_LOCAL_EMAIL_CRON=true to enable.');
 }
 
+// ── Telegram bot ──────────────────────────────────────────────────────────────
+// The bot handles everything in Telegram itself (no frontend settings page needed).
+// Set TELEGRAM_BOT_TOKEN in backend/.env to enable it.
+// Set TELEGRAM_GROUP_ID to a group chat ID to receive shared reminders there too.
+const telegramBot = require('./telegramBot');
+telegramBot.startBot();
+
+// Daily reminder at 9:00 AM IST — sends today's open tasks to every linked chat.
+cron.schedule('0 9 * * *', async () => {
+  try {
+    await telegramBot.sendDailyReminder();
+    console.log('[Telegram] Daily reminder sent.');
+  } catch (err) {
+    console.error('[Telegram] Daily reminder failed:', err.message);
+  }
+}, { timezone: 'Asia/Kolkata' });
+
 const PORT = 3001;
 server.listen(PORT, () => {
   console.log(`Server listening on port ${PORT}`);

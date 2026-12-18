@@ -246,6 +246,11 @@ const registerTracker = (app, store) => {
 
   app.put('/api/tracker/ideas/:id/subtasks/:subId', handle(async (req, res) => {
     const { stage, restoreVersion, baseVersion } = req.body;
+
+    // Capture pre-update state so we can fire the completion notice afterwards.
+    const originalTask = await findTask(req);
+    const becomingDone = req.body.status === 'Done' && originalTask?.status !== 'Done';
+
     await editTask(req, res, (s, idea) => {
       const patch = subtaskPatch(req.body);
       let restoredFrom;
@@ -268,6 +273,26 @@ const registerTracker = (app, store) => {
       }
       return (BOARDS[idea.studio] || []).includes(stage) && stage !== s.stage ? moveTo(next, stage, patch.date) : next;
     });
+
+    // Fire-and-forget: notify Telegram when a task is freshly marked Done.
+    if (becomingDone) {
+      try {
+        const { notifyTaskDone } = require('../backend/telegramBot');
+        const idea = await findIdea(req.params.id);
+        const task = idea?.subtasks.find(s => s.id === req.params.subId);
+        if (task) {
+          notifyTaskDone({
+            taskId:    task.id,
+            ideaId:    idea.id,
+            task,
+            ideaTitle: idea.studio ? idea.studio : idea.daily ? '' : idea.title,
+            doneBy:    who(req),
+          }).catch(err => console.error('[Telegram] notify error:', err.message));
+        }
+      } catch (err) {
+        console.error('[Telegram] notify error:', err.message);
+      }
+    }
   }));
 
   app.post('/api/tracker/ideas/:id/subtasks/:subId/reviews', handle(async (req, res) => {
