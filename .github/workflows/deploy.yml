@@ -53,6 +53,21 @@ jobs:
         if: inputs.functions != 'no'
         run: npm ci --prefix functions
 
+      # Sign-ins live in functions/logins.json, which is kept out of git (it holds password
+      # hashes). Deploying the backend without it locks everyone out, so it comes from the
+      # TRACKER_LOGINS secret (the file's whole contents) and the deploy stops if it is missing.
+      - name: Add sign-ins
+        if: inputs.functions != 'no'
+        env:
+          TRACKER_LOGINS: ${{ secrets.TRACKER_LOGINS }}
+        run: |
+          if [ -z "$TRACKER_LOGINS" ]; then
+            echo "::error::The TRACKER_LOGINS secret is missing. Deploying without it would lock everyone out. Add it under Settings > Secrets and variables > Actions."
+            exit 1
+          fi
+          printf '%s' "$TRACKER_LOGINS" > functions/logins.json
+          node -e "const l = require('./functions/logins.json'); if (!Array.isArray(l) || !l.length) throw new Error('TRACKER_LOGINS is not a list of logins'); console.log(l.length + ' sign-ins added')"
+
       # The backend goes out BEFORE the website, so the new pages never talk to an old
       # backend. The project has only a handful of functions (api and three scheduled
       # jobs), so all of them are deployed each time. Without --force the CLI never deletes
