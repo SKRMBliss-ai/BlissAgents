@@ -180,8 +180,12 @@ const registerTracker = (app, store) => {
     }
     // A task added straight onto the Daily list. It needs a holder, but is not an idea.
     // An optional project, kept only if it exists.
-    const projectId = typeof req.body.projectId === 'string' && req.body.projectId && store.listProjects
-      && (await store.listProjects()).some(p => p.id === req.body.projectId) ? req.body.projectId : undefined;
+    const known = store.listProjects ? await store.listProjects() : [];
+    // A board video goes into its board's project (a sub-section of it, if one was asked for).
+    const boardProject = studio && known.find(p => p.board === studio && !p.archived);
+    const asked = typeof req.body.projectId === 'string' && req.body.projectId
+      && known.some(p => p.id === req.body.projectId) ? req.body.projectId : undefined;
+    const projectId = asked || boardProject?.id || undefined;
     // An optional script in that project the task is for (e.g. "Record: Intro").
     const scriptId = projectId && typeof req.body.scriptId === 'string'
       && (await store.listScripts(projectId)).some(x => x.id === req.body.scriptId) ? req.body.scriptId : undefined;

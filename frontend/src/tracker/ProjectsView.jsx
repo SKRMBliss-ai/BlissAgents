@@ -66,15 +66,18 @@ function ProjectHeader({ project, projects, send, onArchived }) {
 }
 
 // Every project in a tree on the left; the chosen project's tasks, links and scripts on the right.
-function ProjectsView({ projects, tasks, api, people, me, today, send, statusStyle, onOpenTask, onSetup, settingUp }) {
+function ProjectsView({ projects, tasks, api, people, me, today, send, statusStyle, onOpenTask, onSetup, settingUp, boards = {}, renderBoard }) {
   const [selected, setSelected] = useState(() => { try { return localStorage.getItem('tracker-project') || ''; } catch { return ''; } });
-  const [tab, setTab] = useState('tasks');
+  const [tabChoice, setTab] = useState('');
   const [newName, setNewName] = useState('');
   const [showArchived, setShowArchived] = useState(false);
-  const choose = (id) => { setSelected(id); try { localStorage.setItem('tracker-project', id); } catch { /* storage blocked */ } };
+  const choose = (id) => { setSelected(id); setTab(''); try { localStorage.setItem('tracker-project', id); } catch { /* storage blocked */ } };
 
   const tree = projectTree(projects, { includeArchived: showArchived });
   const project = projects.find(p => p.id === selected) || tree[0];
+  // A studio or the course opens on its board; other projects on their tasks.
+  const board = project?.board && Object.hasOwn(boards, project.board) && renderBoard ? project.board : '';
+  const tab = tabChoice === 'board' && !board ? 'tasks' : tabChoice || (board ? 'board' : 'tasks');
   const tasksIn = (id) => { const ids = withChildren(projects, id); return tasks.filter(t => t.project && ids.has(t.project.id)); };
 
   if (projects.length === 0) {
@@ -130,7 +133,7 @@ function ProjectsView({ projects, tasks, api, people, me, today, send, statusSty
           <ProjectHeader key={project.id} project={project} projects={projects} send={send} onArchived={() => !showArchived && choose('')} />
           <Progress tasks={projectTasks} />
           <div role="tablist" className="flex gap-1 border-b border-gray-800">
-            {[['tasks', `Tasks (${open.length})`], ['links', `Links & Docs (${(project.links || []).length})`], ['scripts', 'Scripts']].map(([id, label]) => (
+            {[...(board ? [['board', board === 'Wisdom Untethered Course' ? 'Course lessons' : 'Video board']] : []), ['tasks', `Tasks (${open.length})`], ['links', `Links & Docs (${(project.links || []).length})`], ['scripts', 'Scripts']].map(([id, label]) => (
               <button key={id} role="tab" type="button" aria-selected={tab === id} onClick={() => setTab(id)}
                 className={`-mb-px border-b-2 px-3 py-2 text-sm font-semibold ${tab === id ? 'border-purple-400 text-white' : 'border-transparent text-gray-400 hover:text-gray-200'}`}>
                 {label}
@@ -160,6 +163,7 @@ function ProjectsView({ projects, tasks, api, people, me, today, send, statusSty
               ))}
             </div>
           )}
+          {tab === 'board' && board && renderBoard(board)}
           {tab === 'links' && <LinksPanel project={project} send={send} />}
           {tab === 'scripts' && <ScriptsPanel key={project.id} project={project} api={api} people={people} me={me} today={today} tasks={projectTasks} send={send} />}
         </section>

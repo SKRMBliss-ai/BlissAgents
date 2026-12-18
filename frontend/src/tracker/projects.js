@@ -21,7 +21,7 @@ export const projectTree = (projects, { includeArchived = false } = {}) => {
 // The project an idea belongs to. Board ideas filed before projects existed fall back to their board.
 export const projectOf = (idea, projects) => {
   if (idea.projectId) return projects.find(p => p.id === idea.projectId) || null;
-  if (idea.studio) return projects.find(p => !p.parentId && p.name === idea.studio) || null;
+  if (idea.studio) return projects.find(p => p.board === idea.studio) || projects.find(p => !p.parentId && p.name === idea.studio) || null;
   return null;
 };
 

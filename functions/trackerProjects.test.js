@@ -174,3 +174,34 @@ test('scripts: create, edit with conflict check, stay in their project, delete; 
   assert.strictEqual(store.scripts.length, 0);
   close();
 });
+
+test('boards are linked to their project, keep working after a rename, and new board videos are filed', async () => {
+  const store = memoryStore([
+    { id: 'c1', title: 'Lesson 1', studio: 'Wisdom Untethered Course', subtasks: [{ id: 't1', title: 'Lesson 1', script: 'keep me' }] },
+  ]);
+  // A project made before boards were linked: found by name, then tagged.
+  await store.createProject({ name: 'Wisdom Untethered Course', parentId: '' });
+  const first = await migrate(store, { apply: true, log: () => {} });
+  assert.ok(first.linkedBoards.includes('Wisdom Untethered Course'));
+  const course = store.projects.find(p => p.name === 'Wisdom Untethered Course');
+  assert.strictEqual(course.board, 'Wisdom Untethered Course');
+  assert.strictEqual(store.ideas[0].projectId, course.id);
+  assert.strictEqual(store.ideas[0].subtasks[0].script, 'keep me');
+  for (const name of ['Soulful Mind Studio', 'Soulful Breath Studio', "Rashmi's Work"]) {
+    assert.strictEqual(store.projects.filter(p => p.board === name).length, 1, name);
+  }
+
+  // Renaming a board's project does not make the migration create a second one.
+  store.projects.find(p => p.board === 'Soulful Breath Studio').name = 'Breath Studio';
+  const again = await migrate(store, { apply: true, log: () => {} });
+  assert.deepStrictEqual(again.createdProjects.filter(n => !n.includes('>')), []);
+  assert.deepStrictEqual(again.linkedBoards, []);
+
+  const { call, close } = await serve(store);
+  try {
+    const breath = store.projects.find(p => p.board === 'Soulful Breath Studio');
+    const made = await call('POST', '/ideas', { title: 'Box breathing', studio: 'Soulful Breath Studio', createdBy: 'Sim' });
+    assert.strictEqual(made.status, 201);
+    assert.strictEqual(made.body.projectId, breath.id);
+  } finally { close(); }
+});

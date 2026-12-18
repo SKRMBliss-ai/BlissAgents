@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { Plus, Trash2 } from 'lucide-react';
 import CoursePipeline from './CoursePipeline';
 import ScriptReview, { OverdueFlag, ReviewBadge, ReviewPriority, ReviewQueue } from './ScriptReview';
@@ -617,6 +617,7 @@ function Tracker({ me }) {
   const today = toDay(new Date());
   const [day, setDay] = useState(today);
   const [newIdea, setNewIdea] = useState('');
+  const autoSetup = useRef(false);
   const load = useCallback(async () => {
     try {
       const res = await fetch(`${api}/ideas`);
@@ -627,8 +628,18 @@ function Tracker({ me }) {
       })));
       setError('');
       // Projects are optional: the tracker still works if they fail to load.
-      const pres = await fetch(`${api}/projects`).catch(() => null);
-      if (pres?.ok) setProjects(await pres.json());
+      let pres = await fetch(`${api}/projects`).catch(() => null);
+      // The studios and the course live under Projects. If one has no project yet (first run, or
+      // projects made before boards were linked), set them up once: it only adds, never removes.
+      if (pres?.ok) {
+        let list = await pres.json();
+        if (!autoSetup.current && Object.keys(BOARDS).some(name => !list.some(p => p.board === name))) {
+          autoSetup.current = true;
+          pres = await fetch(`${api}/projects/seed`, { method: 'POST' }).catch(() => null);
+          if (pres?.ok) list = (await pres.json()).projects || list;
+        }
+        setProjects(list);
+      }
     } catch {
       setError('Could not load the tracker. Is the backend running?');
     } finally {
@@ -747,7 +758,6 @@ function Tracker({ me }) {
     ideaTitle: i.studio ? `${i.studio} · ${BOARDS[i.studio]?.find(s => s.id === t.stage)?.label}` : i.daily ? '' : i.title,
   })));
   const general = ideas.filter(i => !i.studio && !i.daily);
-  const board = Object.hasOwn(BOARDS, view) ? view : null;
   // Unfinished work from earlier days carries over into today's list.
   const allTags = [...new Set(tasks.flatMap(t => t.tags))].sort();
   // A tag that has since been removed everywhere stops filtering.
@@ -783,6 +793,31 @@ function Tracker({ me }) {
     />
   );
 
+  // A studio's stage board, or the course's lesson pipeline, shown inside its project.
+  const boardContent = (board) => (board === COURSE ? (
+    // The list is newest first, so reversed lets the oldest duplicate win.
+    <CoursePipeline
+      videos={ideas.filter(i => i.studio === COURSE && i.subtasks[0]).map(i => ({ ideaId: i.id, task: i.subtasks[0] })).reverse()}
+      onSave={saveLesson}
+      onReview={openReview}
+    />
+  ) : (
+    <div className="space-y-4">
+      {BOARDS[board] === STUDIO_STAGES && reviewQueue(board)}
+      <Board
+        key={board}
+        name={board}
+        stages={BOARDS[board]}
+        videos={ideas.filter(i => i.studio === board && i.subtasks[0] && tagged(i.subtasks[0])).map(i => ({ ideaId: i.id, task: i.subtasks[0] }))}
+        today={today}
+        onCreate={body => send('POST', '/ideas', { ...body, createdBy: me })}
+        onUpdate={updateTask}
+        onDelete={(id, title) => window.confirm(`Delete "${title}" and its files?`) && send('DELETE', `/ideas/${id}`)}
+        details={details}
+      />
+    </div>
+  ));
+
   const shiftDay = (n) => {
     const d = new Date(`${day}T12:00:00`);
     d.setDate(d.getDate() + n);
@@ -808,7 +843,7 @@ function Tracker({ me }) {
       </div>
 
       <div className="flex flex-wrap items-center gap-2">
-        {[['daily', 'Daily'], ['status', 'Status board'], ['projects', 'Projects'], ['ideas', `Ideas bucket (${general.length})`], ...Object.keys(BOARDS).map(s => [s, s])].map(([id, label]) => (
+        {[['daily', 'Daily'], ['status', 'Status board'], ['projects', 'Projects'], ['ideas', `Ideas bucket (${general.length})`], ].map(([id, label]) => (
           <button key={id} onClick={() => setView(id)}
             className={`px-4 py-1.5 rounded-lg text-sm font-semibold ${view === id ? 'bg-purple-500' : 'bg-gray-800 text-gray-300'}`}>
             {label}
@@ -889,6 +924,7 @@ function Tracker({ me }) {
       {view === 'projects' && (
         <ProjectsView projects={projects} tasks={tasks.map(t => ({ ...t, name: taskName(t) }))} api={api} people={PEOPLE} me={me} today={today}
           send={send} statusStyle={STATUS_STYLE} onSetup={setupProjects} settingUp={settingUp}
+          boards={BOARDS} renderBoard={boardContent}
           onOpenTask={t => setOpenTask({ ideaId: t.ideaId, id: t.id })} />
       )}
 
@@ -911,31 +947,6 @@ function Tracker({ me }) {
           onClose={() => setOpenTask(null)}>
           {details(panelTask.ideaId, panelTask, true)}
         </TaskPanel>
-      )}
-
-      {board === COURSE && (
-        // The list is newest first, so reversed lets the oldest duplicate win.
-        <CoursePipeline
-          videos={ideas.filter(i => i.studio === COURSE && i.subtasks[0]).map(i => ({ ideaId: i.id, task: i.subtasks[0] })).reverse()}
-          onSave={saveLesson}
-          onReview={openReview}
-        />
-      )}
-
-      {board && board !== COURSE && BOARDS[board] === STUDIO_STAGES && reviewQueue(board)}
-
-      {board && board !== COURSE && (
-        <Board
-          key={board}
-          name={board}
-          stages={BOARDS[board]}
-          videos={ideas.filter(i => i.studio === board && i.subtasks[0] && tagged(i.subtasks[0])).map(i => ({ ideaId: i.id, task: i.subtasks[0] }))}
-          today={today}
-          onCreate={body => send('POST', '/ideas', { ...body, createdBy: me })}
-          onUpdate={updateTask}
-          onDelete={(id, title) => window.confirm(`Delete "${title}" and its files?`) && send('DELETE', `/ideas/${id}`)}
-          details={details}
-        />
       )}
 
       {view === 'ideas' && (
