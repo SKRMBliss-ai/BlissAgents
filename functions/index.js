@@ -931,6 +931,11 @@ exports.dailyProspectDiscovery = onSchedule(
   async () => {
     try {
       const found = await runDiscoveryAndSave();
+      console.log(`[daily discovery] Added ${found.length} new prospects.`);
+    } catch (error) {
+      console.error('[daily discovery] Failed:', error.message);
+    }
+  }
 );
 
 // ─── Telegram Daily Reminder ─────────────────────────────────────────────────
