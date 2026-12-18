@@ -1,12 +1,8 @@
-import React, { useState, useEffect, useCallback, useRef } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import { Plus, Trash2 } from 'lucide-react';
 import CoursePipeline from './CoursePipeline';
 import ScriptReview, { OverdueFlag, ReviewBadge, ReviewPriority, ReviewQueue } from './ScriptReview';
 import { activeReviewers, HANDOFF, isOverdue, needsReview } from '../review';
-import StatusBoard from '../tracker/StatusBoard';
-import ProjectsView from '../tracker/ProjectsView';
-import ProjectSelect, { ProjectChip } from '../tracker/ProjectSelect';
-import { projectOf, withChildren } from '../tracker/projects';
 
 const API = import.meta.env.PROD ? '/api/tracker' : 'http://localhost:3001/api/tracker';
 // Large uploads and playback go straight to the function, past Hosting's time limit.
@@ -367,7 +363,6 @@ function TaskRow({ task, onToggle, onOpen }) {
         <span className={`block text-sm break-words ${done ? 'line-through text-gray-500' : ''}`}>{taskName(task)}</span>
         {!done && (
           <span className="mt-1 flex flex-wrap gap-1.5 empty:hidden">
-            <ProjectChip project={task.project} />
             {task.priority === 'High' && <span className="rounded-full bg-red-500/20 px-2 text-xs text-red-300">High</span>}
             {task.status !== 'Not started' && <span className={`rounded-full px-2 text-xs ${STATUS_STYLE[task.status]}`}>{task.status}</span>}
             {isOverdue(task) && <span className="rounded-full bg-red-600 px-2 text-xs font-semibold text-white">Review overdue</span>}
@@ -379,7 +374,7 @@ function TaskRow({ task, onToggle, onOpen }) {
 }
 
 // Closes only with the button, so a stray click cannot throw away a half-typed script.
-function TaskPanel({ task, projects, onProject, onChange, onDelete, onClose, children }) {
+function TaskPanel({ task, onChange, onDelete, onClose, children }) {
   return (
     <div role="dialog" aria-modal="true" aria-label={taskName(task)} className="fixed inset-0 z-[60] flex justify-end bg-black/60">
       <div className="h-full w-full max-w-xl overflow-y-auto border-l border-gray-800 bg-gray-900 p-5 space-y-4">
@@ -394,13 +389,6 @@ function TaskPanel({ task, projects, onProject, onChange, onDelete, onClose, chi
           <AssigneeSelect value={task.assignee} onChange={assignee => onChange({ assignee })} />
           <input aria-label="Day" type="date" className={field} value={task.date} onChange={e => onChange({ date: e.target.value })} />
         </div>
-        {onProject && (
-          <label className="flex flex-wrap items-center gap-2 text-sm text-gray-300">
-            Project
-            <ProjectSelect projects={projects} value={task.project?.id || ''} onChange={onProject} />
-            {task.siblings > 1 && <span className="text-xs text-gray-500">Moves all {task.siblings} tasks of this idea</span>}
-          </label>
-        )}
         <Tags tags={task.tags} onChange={tags => onChange({ tags })} />
         {children}
         {onDelete && <button type="button" className="text-xs text-gray-500 hover:text-red-400" onClick={onDelete}>Delete task</button>}
@@ -601,9 +589,6 @@ function Tracker({ me }) {
   const api = API;
   const fileApi = FILE_API;
   const [ideas, setIdeas] = useState([]);
-  const [projects, setProjects] = useState([]);
-  const [projectFilter, setProjectFilter] = useState('');
-  const [settingUp, setSettingUp] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [view, setView] = useState('daily');
@@ -617,7 +602,6 @@ function Tracker({ me }) {
   const today = toDay(new Date());
   const [day, setDay] = useState(today);
   const [newIdea, setNewIdea] = useState('');
-  const autoSetup = useRef(false);
   const load = useCallback(async () => {
     try {
       const res = await fetch(`${api}/ideas`);
@@ -627,19 +611,6 @@ function Tracker({ me }) {
         subtasks: idea.subtasks.map(t => ({ ...t, createdAt: idea.createdAt, status: OLD_STATUSES[t.status] || t.status, priority: t.priority || 'Medium', tags: t.tags || [] })),
       })));
       setError('');
-      // Projects are optional: the tracker still works if they fail to load.
-      let pres = await fetch(`${api}/projects`).catch(() => null);
-      // The studios and the course live under Projects. If one has no project yet (first run, or
-      // projects made before boards were linked), set them up once: it only adds, never removes.
-      if (pres?.ok) {
-        let list = await pres.json();
-        if (!autoSetup.current && Object.keys(BOARDS).some(name => !list.some(p => p.board === name))) {
-          autoSetup.current = true;
-          pres = await fetch(`${api}/projects/seed`, { method: 'POST' }).catch(() => null);
-          if (pres?.ok) list = (await pres.json()).projects || list;
-        }
-        setProjects(list);
-      }
     } catch {
       setError('Could not load the tracker. Is the backend running?');
     } finally {
@@ -748,22 +719,17 @@ function Tracker({ me }) {
     if (await send('POST', '/ideas', { title: newIdea, createdBy: me })) setNewIdea('');
   };
 
-  const setupProjects = async () => {
-    setSettingUp(true);
-    await send('POST', '/projects/seed');
-    setSettingUp(false);
-  };
   const tasks = ideas.flatMap(i => i.subtasks.map(t => ({
-    ...t, ideaId: i.id, daily: Boolean(i.daily), project: projectOf(i, projects), siblings: i.subtasks.length, scriptId: i.scriptId || '',
+    ...t, ideaId: i.id, daily: Boolean(i.daily),
     ideaTitle: i.studio ? `${i.studio} · ${BOARDS[i.studio]?.find(s => s.id === t.stage)?.label}` : i.daily ? '' : i.title,
   })));
   const general = ideas.filter(i => !i.studio && !i.daily);
+  const board = Object.hasOwn(BOARDS, view) ? view : null;
   // Unfinished work from earlier days carries over into today's list.
   const allTags = [...new Set(tasks.flatMap(t => t.tags))].sort();
   // A tag that has since been removed everywhere stops filtering.
   const activeTag = allTags.includes(tag) ? tag : '';
-  const projectIds = projectFilter && projects.some(p => p.id === projectFilter) ? withChildren(projects, projectFilter) : null;
-  const tagged = t => (!activeTag || t.tags.includes(activeTag)) && (!projectIds || (t.project && projectIds.has(t.project.id)));
+  const tagged = t => !activeTag || t.tags.includes(activeTag);
   const dayTasks = tasks
     .filter(t => t.date === day || (day === today && t.date && t.date < today && t.status !== 'Done')
       || (doneShown === 'all' && t.status === 'Done'))
@@ -793,31 +759,6 @@ function Tracker({ me }) {
     />
   );
 
-  // A studio's stage board, or the course's lesson pipeline, shown inside its project.
-  const boardContent = (board) => (board === COURSE ? (
-    // The list is newest first, so reversed lets the oldest duplicate win.
-    <CoursePipeline
-      videos={ideas.filter(i => i.studio === COURSE && i.subtasks[0]).map(i => ({ ideaId: i.id, task: i.subtasks[0] })).reverse()}
-      onSave={saveLesson}
-      onReview={openReview}
-    />
-  ) : (
-    <div className="space-y-4">
-      {BOARDS[board] === STUDIO_STAGES && reviewQueue(board)}
-      <Board
-        key={board}
-        name={board}
-        stages={BOARDS[board]}
-        videos={ideas.filter(i => i.studio === board && i.subtasks[0] && tagged(i.subtasks[0])).map(i => ({ ideaId: i.id, task: i.subtasks[0] }))}
-        today={today}
-        onCreate={body => send('POST', '/ideas', { ...body, createdBy: me })}
-        onUpdate={updateTask}
-        onDelete={(id, title) => window.confirm(`Delete "${title}" and its files?`) && send('DELETE', `/ideas/${id}`)}
-        details={details}
-      />
-    </div>
-  ));
-
   const shiftDay = (n) => {
     const d = new Date(`${day}T12:00:00`);
     d.setDate(d.getDate() + n);
@@ -843,21 +784,12 @@ function Tracker({ me }) {
       </div>
 
       <div className="flex flex-wrap items-center gap-2">
-        {[['daily', 'Daily'], ['status', 'Status board'], ['projects', 'Projects'], ['ideas', `Ideas bucket (${general.length})`], ].map(([id, label]) => (
+        {[['daily', 'Daily'], ['ideas', `Ideas bucket (${general.length})`], ...Object.keys(BOARDS).map(s => [s, s])].map(([id, label]) => (
           <button key={id} onClick={() => setView(id)}
             className={`px-4 py-1.5 rounded-lg text-sm font-semibold ${view === id ? 'bg-purple-500' : 'bg-gray-800 text-gray-300'}`}>
             {label}
           </button>
         ))}
-        {projects.length > 0 && (
-          <ProjectSelect projects={projects} value={projectFilter} onChange={setProjectFilter} emptyLabel="All projects" label="Filter by project" />
-        )}
-        {!loading && projects.length === 0 && (
-          <button type="button" className={button} disabled={settingUp} onClick={setupProjects}
-            title="Creates a project for each board, plus Relationship, Meditation and Breathwork inside Soulful Mind Studio. Existing tasks are kept.">
-            {settingUp ? 'Setting up…' : 'Set up projects'}
-          </button>
-        )}
         {allTags.length > 0 && (
           <select aria-label="Filter by tag" className={field} value={activeTag} onChange={e => setTag(e.target.value)}>
             <option value="">All tags</option>
@@ -901,7 +833,7 @@ function Tracker({ me }) {
                     <span className="text-xs font-normal text-gray-500">{left ? `${left} to do` : mine.length ? 'All done' : ''}</span>
                   </h2>
                   {person && (
-                    <QuickAdd person={person} onAdd={title => send('POST', '/ideas', { daily: true, title, assignee: person, date: day, createdBy: me, projectId: projectFilter })} />
+                    <QuickAdd person={person} onAdd={title => send('POST', '/ideas', { daily: true, title, assignee: person, date: day, createdBy: me })} />
                   )}
                   <ul className="divide-y divide-gray-800">
                     {mine.map(t => (
@@ -918,35 +850,42 @@ function Tracker({ me }) {
             })}
           </div>
 
+          {panelTask && (
+            <TaskPanel key={panelTask.id} task={panelTask}
+              onChange={patch => updateTask(panelTask.ideaId, panelTask.id, patch)}
+              onDelete={panelTask.daily ? async () => {
+                if (window.confirm(`Delete "${panelTask.title}"?`) && await send('DELETE', `/ideas/${panelTask.ideaId}`)) setOpenTask(null);
+              } : undefined}
+              onClose={() => setOpenTask(null)}>
+              {details(panelTask.ideaId, panelTask, true)}
+            </TaskPanel>
+          )}
         </>
       )}
 
-      {view === 'projects' && (
-        <ProjectsView projects={projects} tasks={tasks.map(t => ({ ...t, name: taskName(t) }))} api={api} people={PEOPLE} me={me} today={today}
-          send={send} statusStyle={STATUS_STYLE} onSetup={setupProjects} settingUp={settingUp}
-          boards={BOARDS} renderBoard={boardContent}
-          onOpenTask={t => setOpenTask({ ideaId: t.ideaId, id: t.id })} />
+      {board === COURSE && (
+        // The list is newest first, so reversed lets the oldest duplicate win.
+        <CoursePipeline
+          videos={ideas.filter(i => i.studio === COURSE && i.subtasks[0]).map(i => ({ ideaId: i.id, task: i.subtasks[0] })).reverse()}
+          onSave={saveLesson}
+          onReview={openReview}
+        />
       )}
 
-      {view === 'status' && (
-        <StatusBoard
-          tasks={tasks.filter(tagged).map(t => ({ ...t, name: taskName(t) }))}
-          people={PEOPLE} me={me} today={today} statusStyle={STATUS_STYLE}
-          projectFor={t => t.project}
-          onStatus={(t, patch) => updateTask(t.ideaId, t.id, patch)}
-          onOpen={t => setOpenTask({ ideaId: t.ideaId, id: t.id })} />
-      )}
+      {board && board !== COURSE && BOARDS[board] === STUDIO_STAGES && reviewQueue(board)}
 
-      {panelTask && (
-        <TaskPanel key={panelTask.id} task={panelTask} projects={projects}
-          onProject={projects.length ? projectId => send('PUT', `/ideas/${panelTask.ideaId}/project`, { projectId }) : undefined}
-          onChange={patch => updateTask(panelTask.ideaId, panelTask.id, patch)}
-          onDelete={panelTask.daily ? async () => {
-            if (window.confirm(`Delete "${panelTask.title}"?`) && await send('DELETE', `/ideas/${panelTask.ideaId}`)) setOpenTask(null);
-          } : undefined}
-          onClose={() => setOpenTask(null)}>
-          {details(panelTask.ideaId, panelTask, true)}
-        </TaskPanel>
+      {board && board !== COURSE && (
+        <Board
+          key={board}
+          name={board}
+          stages={BOARDS[board]}
+          videos={ideas.filter(i => i.studio === board && i.subtasks[0] && tagged(i.subtasks[0])).map(i => ({ ideaId: i.id, task: i.subtasks[0] }))}
+          today={today}
+          onCreate={body => send('POST', '/ideas', { ...body, createdBy: me })}
+          onUpdate={updateTask}
+          onDelete={(id, title) => window.confirm(`Delete "${title}" and its files?`) && send('DELETE', `/ideas/${id}`)}
+          details={details}
+        />
       )}
 
       {view === 'ideas' && (

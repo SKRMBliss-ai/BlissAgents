@@ -129,7 +129,6 @@ const subtaskPatch = (body = {}) => {
 };
 
 const registerTracker = (app, store) => {
-  require('./trackerProjects').registerProjects(app, store, { boardNames: Object.keys(BOARDS) });
   const handle = (fn) => async (req, res) => {
     try {
       await fn(req, res);
@@ -179,21 +178,11 @@ const registerTracker = (app, store) => {
       if (existing) return res.json(existing);
     }
     // A task added straight onto the Daily list. It needs a holder, but is not an idea.
-    // An optional project, kept only if it exists.
-    const known = store.listProjects ? await store.listProjects() : [];
-    // A board video goes into its board's project (a sub-section of it, if one was asked for).
-    const boardProject = studio && known.find(p => p.board === studio && !p.archived);
-    const asked = typeof req.body.projectId === 'string' && req.body.projectId
-      && known.some(p => p.id === req.body.projectId) ? req.body.projectId : undefined;
-    const projectId = asked || boardProject?.id || undefined;
-    // An optional script in that project the task is for (e.g. "Record: Intro").
-    const scriptId = projectId && typeof req.body.scriptId === 'string'
-      && (await store.listScripts(projectId)).some(x => x.id === req.body.scriptId) ? req.body.scriptId : undefined;
     if (req.body.daily === true) {
       const { assignee = createdBy, date = '', priority = 'Medium' } = subtaskPatch(req.body);
       const named = splitTags(title);
       return res.status(201).json(await store.create({
-        title: named.title, studio: '', daily: true, createdBy, createdAt: new Date().toISOString(), ...(projectId && { projectId }), ...(scriptId && { scriptId }),
+        title: named.title, studio: '', daily: true, createdBy, createdAt: new Date().toISOString(),
         subtasks: [{ id: crypto.randomUUID(), title: named.title, tags: named.tags, assignee, date, priority, status: 'Not started' }],
       }));
     }
@@ -210,7 +199,7 @@ const registerTracker = (app, store) => {
       }];
     }
     res.status(201).json(await store.create({
-      title, studio, createdBy, createdAt: new Date().toISOString(), subtasks, ...(projectId && { projectId }), ...(scriptId && { scriptId }),
+      title, studio, createdBy, createdAt: new Date().toISOString(), subtasks,
     }));
   }));
 

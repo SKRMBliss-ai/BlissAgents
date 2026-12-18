@@ -7,8 +7,7 @@
   "main": "index.js",
   "scripts": {
     "serve": "firebase emulators:start --only functions",
-    "deploy": "firebase deploy --only functions",
-    "test": "node --test"
+    "deploy": "firebase deploy --only functions"
   },
   "dependencies": {
     "busboy": "^1.6.0",
