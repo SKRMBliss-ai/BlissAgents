@@ -902,7 +902,7 @@ exports.sendApprovedEmailBatch = onSchedule(
 const telegramBot = require('./telegramBot');
 
 // Webhook endpoint: Telegram posts updates here
-app.post('/api/telegram/webhook', async (req, res) => {
+app.post('/telegram/webhook', async (req, res) => {
   try {
     const token = process.env.TELEGRAM_BOT_TOKEN;
     if (!token) return res.status(500).json({ error: 'TELEGRAM_BOT_TOKEN not configured' });
