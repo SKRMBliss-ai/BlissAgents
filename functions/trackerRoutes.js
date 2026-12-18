@@ -129,6 +129,7 @@ const subtaskPatch = (body = {}) => {
 };
 
 const registerTracker = (app, store) => {
+  require('./trackerProjects').registerProjects(app, store, { boardNames: Object.keys(BOARDS) });
   const handle = (fn) => async (req, res) => {
     try {
       await fn(req, res);
