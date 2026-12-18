@@ -48,7 +48,7 @@ const splitTags = (text) => {
   const title = text.replace(TAG, '').replace(/\s+/g, ' ').trim();
   return { title: title || text, tags: cleanTags(text.match(TAG) || []) };
 };
-const STUDIO_STAGES = ['Script', 'Record', 'Video', 'Published'];
+const STUDIO_STAGES = ['Script', 'ScriptReview', 'Record', 'Video', 'Published'];
 const BOARDS = {
   'Soulful Mind Studio': STUDIO_STAGES,
   'Soulful Breath Studio': STUDIO_STAGES,
@@ -78,15 +78,20 @@ const MAX_NOTES = 200;
 const PRESENT_MS = 60000;
 const STALE_SCRIPT = [409, 'Someone changed the script just now. Read the new version and try again.'];
 
-// Where a project's script starts (Claude) and where it is kept (Google Drive).
+// The tools a video is worked in: research and drafting, review, and the recording.
+// A host starting with "." or "-" matches any address ending that way.
 const PROJECT_LINKS = {
+  notebookLink: { hosts: ['notebooklm.google.com'], message: 'The NotebookLM link must start with https://notebooklm.google.com/' },
+  chatgptLink: { hosts: ['chatgpt.com', 'chat.openai.com'], message: 'The ChatGPT link must start with https://chatgpt.com/' },
+  onedriveLink: { hosts: ['onedrive.live.com', '1drv.ms', '.sharepoint.com'], message: 'The OneDrive link must be an onedrive.live.com, 1drv.ms or sharepoint.com address' },
   claudeLink: { hosts: ['claude.ai'], message: 'The Claude link must start with https://claude.ai/' },
   driveLink: { hosts: ['docs.google.com', 'drive.google.com'], message: 'The Drive link must be a docs.google.com or drive.google.com address' },
 };
 const linkOn = (link, hosts) => {
   try {
     const url = new URL(link);
-    return url.protocol === 'https:' && hosts.includes(url.hostname) && link.length <= 500;
+    const known = hosts.some(h => (/^[.-]/.test(h) ? url.hostname.endsWith(h) : url.hostname === h));
+    return url.protocol === 'https:' && known && link.length <= 2000;
   } catch {
     return false;
   }
@@ -163,6 +168,26 @@ const registerTracker = (app, store) => {
     uploadedBy: PEOPLE.includes(req.query.by) ? req.query.by : '',
     uploadedAt: new Date().toISOString(),
   });
+
+  // Reference links kept with a board. Each link is its own record, so two people adding at once lose nothing.
+  app.get('/api/tracker/links', handle(async (req, res) => {
+    res.json((await store.listLinks()).filter(l => l.board === req.query.board));
+  }));
+
+  app.post('/api/tracker/links', handle(async (req, res) => {
+    const url = text(req.body.url, 2000);
+    if (!Object.hasOwn(BOARDS, req.body.board)) return res.status(400).json({ error: 'Unknown board' });
+    if (!/^https:\/\/\S+$/.test(url)) return res.status(400).json({ error: 'The link must start with https://' });
+    res.status(201).json(await store.addLink({
+      board: req.body.board, url, title: text(req.body.title, 120),
+      createdBy: PEOPLE.includes(req.body.createdBy) ? req.body.createdBy : '', createdAt: new Date().toISOString(),
+    }));
+  }));
+
+  app.delete('/api/tracker/links/:id', handle(async (req, res) => {
+    await store.removeLink(req.params.id);
+    res.json({ message: 'Removed' });
+  }));
 
   app.get('/api/tracker/ideas', handle(async (req, res) => {
     res.json(await store.list());
@@ -409,7 +434,7 @@ const registerTracker = (app, store) => {
       replaced = s[slot];
       const next = { ...s, [slot]: video };
       // Sim's recording arriving is what hands a studio video to the editing step.
-      return slot === 'recording' && (s.stage === 'Script' || s.stage === 'Record')
+      return slot === 'recording' && ['Script', 'ScriptReview', 'Record'].includes(s.stage)
         ? moveTo(next, 'Video', isDate(req.query.date) ? req.query.date : '')
         : next;
     });

@@ -1,6 +1,9 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { Plus, Trash2 } from 'lucide-react';
 import CoursePipeline from './CoursePipeline';
+import BoardLinks from './BoardLinks';
+import StageLinks from './StageLinks';
+import { boardLabel } from '../boardLabels';
 import ScriptReview, { OverdueFlag, ReviewBadge, ReviewPriority, ReviewQueue } from './ScriptReview';
 import { activeReviewers, HANDOFF, isOverdue, needsReview } from '../review';
 
@@ -14,10 +17,11 @@ const STATUSES = ['Not started', 'In progress', 'Review needed', 'Reviewed', 'Do
 // Tasks saved before the statuses were renamed.
 const OLD_STATUSES = { 'To do': 'Not started', Doing: 'In progress' };
 const STUDIO_STAGES = [
-  { id: 'Script', label: '1. Script', next: 'Record', action: 'Send to Sim' },
-  { id: 'Record', label: '2. Sim records MP4', next: 'Video', action: 'Send to Shruti' },
-  { id: 'Video', label: '3. Shruti makes video', next: 'Published', action: 'Mark published' },
-  { id: 'Published', label: '4. Published' },
+  { id: 'Script', label: '1. Preparing script', next: 'ScriptReview', action: 'Send to review' },
+  { id: 'ScriptReview', label: '2. Review', next: 'Record', action: 'Send to Sim', back: 'Ask for changes' },
+  { id: 'Record', label: '3. Sim records MP4', next: 'Video', action: 'Send to Shruti' },
+  { id: 'Video', label: '4. Shruti makes video', next: 'Published', action: 'Mark published' },
+  { id: 'Published', label: '5. Published' },
 ];
 const FOOTAGE_STAGES = [
   { id: 'Raw', label: '1. Rashmi uploads footage', next: 'Editing', action: 'Send to Shruti' },
@@ -258,11 +262,11 @@ function PublishedLink({ value, onSave }) {
   );
 }
 
-function ReviewLink({ task, onOpen, onPriority }) {
+function ReviewLink({ task, onOpen, onPriority, onLinks }) {
   const reviewers = activeReviewers(task);
   const open = (task.comments || []).filter(c => !c.resolved).length;
   // Once a script is recorded there is nothing left to chase.
-  const pending = task.stage === 'Script' || task.stage === 'Record';
+  const pending = ['Script', 'ScriptReview', 'Record'].includes(task.stage);
 
   return (
     <div className="w-full space-y-1">
@@ -280,17 +284,7 @@ function ReviewLink({ task, onOpen, onPriority }) {
           {HANDOFF[task.stage].person && ` · next: ${HANDOFF[task.stage].person}`}
         </p>
       )}
-      {task.claudeLink || task.driveLink ? (
-        <p className="flex flex-wrap gap-3 text-xs">
-          {task.claudeLink && <a className="underline text-purple-300" href={task.claudeLink} target="_blank" rel="noreferrer">Claude project ↗</a>}
-          {task.driveLink && <a className="underline text-purple-300" href={task.driveLink} target="_blank" rel="noreferrer">Google Drive ↗</a>}
-        </p>
-      ) : null}
-      {(!task.claudeLink || !task.driveLink) && (
-        <button type="button" className="text-xs font-semibold text-amber-300" onClick={onOpen}>
-          Add {[!task.claudeLink && 'Claude project', !task.driveLink && 'Drive'].filter(Boolean).join(' and ')} link
-        </button>
-      )}
+      <StageLinks task={task} onSave={onLinks} />
       {reviewers.length > 0 && <p className="text-xs text-amber-300">● {reviewers.join(' and ')} reviewing now</p>}
     </div>
   );
@@ -486,7 +480,7 @@ function Board({ name, stages, videos, today, onCreate, onUpdate, onDelete, deta
     <div className="space-y-4">
       <form onSubmit={submit} className="space-y-2 rounded-2xl border border-gray-800 bg-gray-950/60 p-4">
         <div className="flex flex-wrap gap-2">
-          <input aria-label="Topic" className={`${field} flex-1 min-w-48`} placeholder={footage ? 'Topic of the video' : `New video for ${name}`}
+          <input aria-label="Topic" className={`${field} flex-1 min-w-48`} placeholder={footage ? 'Topic of the video' : `New video for ${boardLabel(name)}`}
             value={title} onChange={e => setTitle(e.target.value)} />
           <button className={button}><Plus className="w-4 h-4" />Add video</button>
         </div>
@@ -496,7 +490,7 @@ function Board({ name, stages, videos, today, onCreate, onUpdate, onDelete, deta
         {footage && <p className="text-xs text-gray-400">After adding the topic, upload the raw MP4 and B-roll images on its card below.</p>}
       </form>
 
-      <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4 items-start">
+      <div className={`grid gap-4 md:grid-cols-2 items-start ${stages.length > 4 ? 'xl:grid-cols-5' : 'xl:grid-cols-4'}`}>
         {stages.map((stage, index) => {
           const items = videos.filter(v => v.task.stage === stage.id);
           return (
@@ -708,7 +702,8 @@ function Tracker({ me }) {
       <>
         {/* Only studio videos have stages, and only they have a script review. */}
         {t.stage && <ReviewLink task={t} onOpen={() => openReview(ideaId, t.id)}
-          onPriority={reviewPriority => updateTask(ideaId, t.id, { reviewPriority })} />}
+          onPriority={reviewPriority => updateTask(ideaId, t.id, { reviewPriority })}
+          onLinks={patch => updateTask(ideaId, t.id, patch)} />}
         <Recording task={t} actions={taskActions(ideaId, t.id)} expanded={expanded} />
       </>
     ));
@@ -721,7 +716,7 @@ function Tracker({ me }) {
 
   const tasks = ideas.flatMap(i => i.subtasks.map(t => ({
     ...t, ideaId: i.id, daily: Boolean(i.daily),
-    ideaTitle: i.studio ? `${i.studio} · ${BOARDS[i.studio]?.find(s => s.id === t.stage)?.label}` : i.daily ? '' : i.title,
+    ideaTitle: i.studio ? `${boardLabel(i.studio)} · ${BOARDS[i.studio]?.find(s => s.id === t.stage)?.label}` : i.daily ? '' : i.title,
   })));
   const general = ideas.filter(i => !i.studio && !i.daily);
   const board = Object.hasOwn(BOARDS, view) ? view : null;
@@ -784,7 +779,7 @@ function Tracker({ me }) {
       </div>
 
       <div className="flex flex-wrap items-center gap-2">
-        {[['daily', 'Daily'], ['ideas', `Ideas bucket (${general.length})`], ...Object.keys(BOARDS).map(s => [s, s])].map(([id, label]) => (
+        {[['daily', 'Daily'], ['ideas', `Ideas bucket (${general.length})`], ...Object.keys(BOARDS).map(s => [s, boardLabel(s)])].map(([id, label]) => (
           <button key={id} onClick={() => setView(id)}
             className={`px-4 py-1.5 rounded-lg text-sm font-semibold ${view === id ? 'bg-purple-500' : 'bg-gray-800 text-gray-300'}`}>
             {label}
@@ -862,6 +857,8 @@ function Tracker({ me }) {
           )}
         </>
       )}
+
+      {board === 'Soulful Mind Studio' && <BoardLinks key={`links-${board}`} api={api} board={board} me={me} field={field} button={button} />}
 
       {board === COURSE && (
         // The list is newest first, so reversed lets the oldest duplicate win.

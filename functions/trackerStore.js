@@ -3,6 +3,7 @@ const { getFirestore } = require('firebase-admin/firestore');
 const { getStorage } = require('firebase-admin/storage');
 
 const ideas = () => getFirestore().collection('trackerIdeas');
+const links = () => getFirestore().collection('trackerLinks');
 const bucket = () => getStorage().bucket();
 const fileAt = (key) => bucket().file(`tracker-recordings/${key}`);
 
@@ -25,6 +26,15 @@ module.exports = {
     return { id, ...next };
   }),
   remove: (id) => ideas().doc(id).delete(),
+  listLinks: async () => {
+    const snap = await links().orderBy('createdAt').get();
+    return snap.docs.map(doc => ({ id: doc.id, ...doc.data() }));
+  },
+  addLink: async (link) => {
+    const ref = await links().add(link);
+    return { id: ref.id, ...link };
+  },
+  removeLink: (id) => links().doc(id).delete(),
   saveFile: (key, buffer) => fileAt(key).save(buffer, { resumable: false }),
   combine: async (partKeys, key, contentType) => {
     const used = partKeys.map(fileAt);

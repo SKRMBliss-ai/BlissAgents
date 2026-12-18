@@ -1,3 +1,4 @@
+import { boardLabel } from '../boardLabels';
 import React, { useState, useEffect, useRef } from 'react';
 import { FormattedScript } from '../scriptFormat';
 import ProjectLinks, { driveEmbed } from './ProjectLinks';
@@ -67,7 +68,7 @@ export function ReviewQueue({ items, onOpen, onPriority }) {
               <div className="min-w-48 flex-1">
                 <p className="text-sm font-semibold break-words">{task.title}</p>
                 <p className="text-xs text-gray-400">
-                  {studio} · waiting {days === 0 ? 'since today' : `${days} day${days > 1 ? 's' : ''}`}
+                  {boardLabel(studio)} · waiting {days === 0 ? 'since today' : `${days} day${days > 1 ? 's' : ''}`}
                   {reviewers.length > 0 && <span className="text-amber-300"> · ● {reviewers.join(' and ')} reviewing now</span>}
                 </p>
               </div>
@@ -147,10 +148,12 @@ function Handoff({ task, people, onAssign, onMove }) {
         {people.map(p => <option key={p}>{p}</option>)}
       </select>
       <span className="text-gray-300">to {step.does}.</span>
-      <span className="text-gray-400">{step.person ? `Next: ${step.person} ${step.then}.` : 'This is the last step.'}</span>
+      <span className="text-gray-400">
+        {step.person ? `Next: ${step.person} ${step.then}.` : step.action ? 'Next: the script is reviewed.' : 'This is the last step.'}
+      </span>
       <button type="button" className={`${button} ml-auto`}
-        onClick={() => (!unreviewed || window.confirm('This script has not been reviewed yet. Move it on anyway?')) && onMove(step.next)}>
-        {step.person ? `Send to ${step.person}` : 'Mark published'}
+        onClick={() => (!unreviewed || step.next === 'ScriptReview' || window.confirm('This script has not been reviewed yet. Move it on anyway?')) && onMove(step.next)}>
+        {step.action || (step.person ? `Send to ${step.person}` : 'Mark published')}
       </button>
     </div>
   );
@@ -322,7 +325,7 @@ function ScriptReview({ task, title, studio, me, people, today, send, path, api,
         <button type="button" className={field} onClick={onClose}>Back</button>
         <div className="min-w-0 flex-1">
           <h2 className="text-lg font-bold break-words">{title}</h2>
-          <p className="text-xs text-gray-400">{studio} · script review</p>
+          <p className="text-xs text-gray-400">{boardLabel(studio)} · script review</p>
         </div>
         <OverdueFlag task={task} />
         <ReviewBadge task={task} />

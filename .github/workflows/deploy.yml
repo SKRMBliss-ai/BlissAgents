@@ -42,7 +42,6 @@ jobs:
       # JavaScript bundle by design and is public. The matching secret key is
       # the private half, and that one lives in the Firebase console.
       - name: Build
-        id: build
         run: npm run build
         working-directory: frontend
         env:
@@ -70,10 +69,8 @@ jobs:
           export GOOGLE_APPLICATION_CREDENTIALS="$RUNNER_TEMP/sa.json"
           npx --yes firebase-tools@latest deploy --only functions --project bliss-agents-outreach --non-interactive
 
-      # Runs even if the functions step failed (a missing IAM role, say), so the website
-      # is never left behind; the job still shows red so the failure gets looked at.
+      # Skipped if the functions step failed, so new screens never meet an old backend.
       - name: Deploy website to Firebase Hosting
-        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         uses: FirebaseExtended/action-hosting-deploy@v0
         with:
           repoToken: ${{ secrets.GITHUB_TOKEN }}

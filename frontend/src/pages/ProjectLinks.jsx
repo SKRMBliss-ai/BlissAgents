@@ -21,7 +21,7 @@ export const driveEmbed = (link) => {
   return null;
 };
 
-function LinkRow({ label, action, placeholder, value, onSave }) {
+export function LinkRow({ label, action, placeholder, value, onSave }) {
   // null means "show what is saved", so background refreshes never overwrite typing.
   const [draft, setDraft] = useState(null);
   const submit = async (e) => {

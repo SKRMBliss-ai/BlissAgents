@@ -37,7 +37,7 @@ export const OVERDUE_DAYS = 7;
 
 // A script needs review until someone approves it or asks for changes, for the
 // text as it reads now. Scripts already recorded no longer need one.
-export const needsReview = (task) => ['Script', 'Record'].includes(task.stage) && Boolean(task.script?.trim())
+export const needsReview = (task) => ['Script', 'ScriptReview', 'Record'].includes(task.stage) && Boolean(task.script?.trim())
   && !currentVerdicts(task).some(r => r.verdict !== 'Started');
 
 // Whole days since the oldest change nobody has decided on. Editing an unreviewed
@@ -59,7 +59,8 @@ export const byUrgency = (a, b) => isOverdue(b) - isOverdue(a)
 
 // Who has to act to move a video on, and who it goes to after that.
 export const HANDOFF = {
-  Script: { does: 'finish the script', next: 'Record', person: 'Sim', then: 'records the MP4' },
+  Script: { does: 'prepare the script', next: 'ScriptReview', action: 'Send to review' },
+  ScriptReview: { does: 'review the script', next: 'Record', person: 'Sim', then: 'records the MP4' },
   Record: { does: 'record the MP4', next: 'Video', person: 'Shruti', then: 'makes the video' },
   Video: { does: 'make the video and publish it', next: 'Published' },
 };
