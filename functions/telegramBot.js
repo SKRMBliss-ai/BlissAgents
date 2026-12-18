@@ -608,4 +608,7 @@ const sendDailyReminder = async (bot, db) => {
   }
 };
 
-module.exports = { createBot, handleMessage, handleCallback, notifyTaskDone, sendDailyReminder, loadUsers };
+// Secret Telegram sends back in X-Telegram-Bot-Api-Secret-Token ([A-Za-z0-9_-], ≤256 chars).
+const webhookSecret = (token) => require('crypto').createHash('sha256').update(`webhook:${token}`).digest('hex');
+
+module.exports = { webhookSecret, createBot, handleMessage, handleCallback, notifyTaskDone, sendDailyReminder, loadUsers };
