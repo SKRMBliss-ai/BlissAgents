@@ -3,6 +3,7 @@ const { getFirestore } = require('firebase-admin/firestore');
 const { getStorage } = require('firebase-admin/storage');
 
 const ideas = () => getFirestore().collection('trackerIdeas');
+const projects = () => getFirestore().collection('trackerProjects');
 const bucket = () => getStorage().bucket();
 const fileAt = (key) => bucket().file(`tracker-recordings/${key}`);
 
@@ -25,6 +26,24 @@ module.exports = {
     return { id, ...next };
   }),
   remove: (id) => ideas().doc(id).delete(),
+  listProjects: async () => {
+    const snap = await projects().get();
+    return snap.docs.map(doc => ({ id: doc.id, ...doc.data() }))
+      .sort((a, b) => (a.order ?? 0) - (b.order ?? 0) || a.name.localeCompare(b.name));
+  },
+  createProject: async (project) => {
+    const ref = await projects().add(project);
+    return { id: ref.id, ...project };
+  },
+  mutateProject: (id, fn) => getFirestore().runTransaction(async (tx) => {
+    const ref = projects().doc(id);
+    const doc = await tx.get(ref);
+    if (!doc.exists) return null;
+    const { id: _ignored, ...next } = fn({ id, ...doc.data() });
+    tx.set(ref, next);
+    return { id, ...next };
+  }),
+  removeProject: (id) => projects().doc(id).delete(),
   saveFile: (key, buffer) => fileAt(key).save(buffer, { resumable: false }),
   combine: async (partKeys, key, contentType) => {
     const used = partKeys.map(fileAt);
