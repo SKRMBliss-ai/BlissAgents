@@ -10,12 +10,9 @@ on:
   workflow_dispatch:
     inputs:
       functions:
-        description: >-
-          Cloud Functions to deploy: "changed" (default — only what this commit
-          changed), "all", "none", or a comma-separated list such as
-          "witnessPresence,siteChat".
+        description: Deploy the Cloud Functions backend too ("yes" or "no").
         required: false
-        default: changed
+        default: 'yes'
 
 jobs:
   deploy:
@@ -26,9 +23,6 @@ jobs:
     steps:
       - name: Checkout code
         uses: actions/checkout@v4
-        with:
-          # The functions diff below compares against the commit before the push.
-          fetch-depth: 0
 
       - name: Setup Node.js
         uses: actions/setup-node@v4
@@ -48,84 +42,41 @@ jobs:
       # JavaScript bundle by design and is public. The matching secret key is
       # the private half, and that one lives in the Firebase console.
       - name: Build
+        id: build
         run: npm run build
         working-directory: frontend
         env:
           VITE_APPCHECK_SITE_KEY: ${{ vars.APPCHECK_SITE_KEY }}
 
-      - name: Deploy to Firebase
+      # functions/ is its own npm package. The firebase CLI loads functions/index.js to find
+      # the functions, so it needs functions/node_modules.
+      - name: Install Cloud Functions dependencies
+        if: inputs.functions != 'no'
+        run: npm ci --prefix functions
+
+      # The backend goes out BEFORE the website, so the new pages never talk to an old
+      # backend. The project has only a handful of functions (api and three scheduled
+      # jobs), so all of them are deployed each time. Without --force the CLI never deletes
+      # a function that is missing from the code: it stops instead, and that one has to be
+      # deleted by hand: firebase functions:delete <name> --project bliss-agents-outreach
+      - name: Deploy Cloud Functions
+        if: inputs.functions != 'no'
+        timeout-minutes: 30
+        env:
+          FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_AWAKENED_PATH_2026 }}
+        run: |
+          trap 'rm -f "$RUNNER_TEMP/sa.json"' EXIT
+          printf '%s' "$FIREBASE_SERVICE_ACCOUNT" > "$RUNNER_TEMP/sa.json"
+          export GOOGLE_APPLICATION_CREDENTIALS="$RUNNER_TEMP/sa.json"
+          npx --yes firebase-tools@latest deploy --only functions --project bliss-agents-outreach --non-interactive
+
+      # Runs even if the functions step failed (a missing IAM role, say), so the website
+      # is never left behind; the job still shows red so the failure gets looked at.
+      - name: Deploy website to Firebase Hosting
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         uses: FirebaseExtended/action-hosting-deploy@v0
         with:
           repoToken: ${{ secrets.GITHUB_TOKEN }}
           firebaseServiceAccount: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_AWAKENED_PATH_2026 }}
           projectId: bliss-agents-outreach
           channelId: live
-
-      # Deploying EVERY function on every push made Cloud Run start a new copy
-      # of ~47 services at once, which overran the project's regional CPU quota
-      # and left dozens of functions un-updated while the job went red. So work
-      # out what actually needs deploying (scripts/changed-functions.mjs):
-      #   - nothing under functions/ changed  -> no functions are deployed;
-      #   - a function, or a helper it uses, changed -> only those functions;
-      #   - start-up code, dependencies or another file changed -> all of them,
-      #     because every function may be affected.
-      # Run it by hand with the `functions` input: changed | all | none | a list.
-      - name: Work out which Cloud Functions to deploy
-        id: fn
-        env:
-          REQUESTED: ${{ inputs.functions }}
-          BEFORE: ${{ github.event.before }}
-        run: |
-          requested="${REQUESTED:-changed}"
-          case "$requested" in
-            none)
-              names="" ;;
-            all)
-              names=$(node scripts/changed-functions.mjs --all | jq -r '.names | join(",")') ;;
-            changed)
-              base="$BEFORE"
-              if [ -z "$base" ] || [ "$base" = "0000000000000000000000000000000000000000" ]; then
-                base="HEAD~1"
-              fi
-              names=$(node scripts/changed-functions.mjs "$base" | jq -r '.names | join(",")') ;;
-            *)
-              if ! printf '%s' "$requested" | grep -Eq '^[A-Za-z0-9_]+(,[A-Za-z0-9_]+)*$'; then
-                echo "::error::Invalid function list: $requested"
-                exit 1
-              fi
-              names="$requested" ;;
-          esac
-          echo "Functions to deploy: ${names:-none}"
-          echo "names=$names" >> "$GITHUB_OUTPUT"
-
-      # `npm ci` above installs the FRONTEND's dependencies only. functions/ is a
-      # separate npm package with its own lockfile, and the firebase CLI loads
-      # functions/index.js in-process to discover which functions to deploy — so
-      # without functions/node_modules it fails on the require() of
-      # firebase-functions ("Couldn't find firebase-functions package in your
-      # source code"), before deploying anything.
-      - name: Install Cloud Functions dependencies
-        if: steps.fn.outputs.names != ''
-        run: npm ci --prefix functions
-
-      # The hosting action above deploys hosting ONLY, so changes to
-      # functions/index.js (Razorpay order creation and payment verification
-      # among them) never shipped from CI and had to be pushed by hand. This
-      # deploys them too, a few at a time (scripts/deploy-functions.sh retries a
-      # batch that hits the quota). The service account JSON is written to a file
-      # rather than passed inline because the firebase CLI reads credentials via
-      # GOOGLE_APPLICATION_CREDENTIALS, which takes a path.
-      #
-      # Note: deploying by name never DELETES a function. If one is removed from
-      # the code, delete it by hand: firebase functions:delete <name> --project bliss-agents-outreach
-      - name: Deploy Cloud Functions
-        if: steps.fn.outputs.names != ''
-        timeout-minutes: 120
-        env:
-          FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_AWAKENED_PATH_2026 }}
-          NAMES: ${{ steps.fn.outputs.names }}
-        run: |
-          trap 'rm -f "$RUNNER_TEMP/sa.json"' EXIT
-          printf '%s' "$FIREBASE_SERVICE_ACCOUNT" > "$RUNNER_TEMP/sa.json"
-          export GOOGLE_APPLICATION_CREDENTIALS="$RUNNER_TEMP/sa.json"
-          bash scripts/deploy-functions.sh "$NAMES"
